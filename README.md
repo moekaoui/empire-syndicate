@@ -1,6 +1,6 @@
 # Empire Syndicate
 
-Empire Syndicate is a mobile-first industrial empire game. This milestone delivers the local application foundation.
+Empire Syndicate is a mobile-first industrial empire game. Milestone 2 delivers the playable single-player economy.
 
 ## Run locally
 
@@ -11,35 +11,46 @@ npm ci
 npm run dev
 ```
 
-To serve the production build locally, run `npm run build` followed by `npm run preview`. The installable app manifest and offline service worker are enabled in the production build. Visit it online once so the service worker can cache the app.
+To serve the production build locally, run `npm run build` followed by `npm run preview`. The production build includes the installable app manifest and service worker. Visit it online once so the service worker can cache the app.
 
-## Milestone 1
+## Play
 
-- React and TypeScript provide a responsive shell with Empire, Market, Build, Finance, and Ranks sections.
-- The PixiJS territory map loads separately from the shell. It supports pointer and touch selection, drag panning, zoom, and view reset. The plot list provides a keyboard-accessible selection path and works when WebGL is unavailable.
-- The local empire starts with five vacant plots and $25,000 stored as integer cents. Rename the empire or select a plot to create or update its device-local save. Finance displays the current cash balance.
-- A versioned localStorage envelope holds the empire name, cash, and selected plot. Loading validates the schema and supports a temporary session when data is malformed, from another schema version, or inaccessible. Existing malformed and unsupported data is preserved. The save belongs to the browser profile and origin where it was created.
+1. Start with $25,000 and five vacant plots. Select a plot on the isometric map or from the keyboard-accessible list.
+2. Build a logging camp, sawmill, iron mine, coal mine, steel mill, farm, food processing plant, or power plant. The selected plot shows its recipe, operating costs, next cycle, and any shortage. Businesses can reach level 10, pause and resume, or be demolished for half of the cash invested in construction and upgrades.
+3. Use the NPC market to buy inputs and sell output. Each resource has a separate buy and sell quote. Quotes move every five minutes independently of player orders. The shared warehouse holds up to 500 units across eight resources.
+4. Check Finance for cash, net worth, sales revenue, expenses, and cash-basis operating profit. Profit subtracts resource purchases and completed-cycle costs from sales. Finance tracks construction and demolition proceeds separately. Net worth includes goods at their NPC sell prices and buildings at salvage value.
 
-### Module boundaries
+### Production and balance
+
+- Each active business attempts a cycle every 30 seconds. A completed cycle consumes inputs and charges wages, a grid electricity fee, and maintenance in integer cents. A blocked cycle consumes no inputs and charges no operating costs. Level increases scale throughput and cost. Upgrades and resuming start a fresh cycle timer.
+- Businesses that share a due time settle in plot-list order. Processors can use output from earlier plots. Every action settles due work first, so later purchases cannot supply an elapsed cycle.
+- The market midpoint moves within 6% of its base value. Buy and sell quotes sit 6% above and below the midpoint with outward cent rounding. The starting businesses have different capital requirements and input chains. Tests sample a full price day to check that standalone producers and processors can earn comparable per-cycle margins before capital payback.
+- A return after a long absence settles at most the latest 24 hours. Production still stops at the warehouse, cash, and input limits. A successful local save commits stock, cash, and cycle cursors in one write. Repeated settlement at the same timestamp gives no extra output.
+
+### Saves and module boundaries
+
+Version 2 saves store buildings, inventory, financial totals, and production timestamps under the existing browser storage key. Version 1 saves retain the empire name, cash, and selected plot. Migration starts the economy at the time of the upgrade. Malformed and unsupported saves stay intact and open a temporary session. Origin-scoped Web Locks serialize settlement and actions across tabs on browsers that provide them.
 
 | Location | Responsibility |
 | --- | --- |
-| `src/domain` | Empire defaults, plot metadata, and input validation |
-| `src/application` | Local session state and user actions |
-| `src/persistence` | Storage adapter, version dispatch, and save validation |
-| `src/map` | Isometric terrain and PixiJS camera |
-| `src/ui` | React screens, navigation, and mobile-first styling |
+| `src/domain` | Plots, resource and business catalog, initial state, and integer cost rules |
+| `src/simulation` | Deterministic production, market quotes, transactions, and finance calculations |
+| `src/application` | Timestamp and session coordination, browser locking, and state updates |
+| `src/persistence` | Save validation, version migration, and localStorage serialization |
+| `src/map` | Isometric terrain, building art, selection, and PixiJS camera |
+| `src/ui` | Management screens, navigation, and responsive styling |
 
-### Verification
+## Verification
 
-| Command | Result |
+| Check | Result |
 | --- | --- |
-| `npm test` | Passed all 13 Vitest tests |
+| `npm test` | 62 Vitest tests passed, including all eight recipes, market transactions, affordability, operating costs, storage, elapsed production, and migration |
 | `npm run lint` | Passed ESLint |
-| `npm run typecheck` | Passed TypeScript checks |
+| `npm run typecheck` | Passed TypeScript |
 | `npm run build` | Built the production bundle and PWA assets |
-| Headless Chromium smoke check | Passed at 390 px and 1440 px. Covered plot selection, pan and zoom, section navigation, save reload, preservation of an unsupported save, and offline app reload. |
+| Chromium, 390 px | Passed touch selection, construction, input shortages, buying, timed production, selling, finance, pause, upgrades, reload, and demolition |
+| Chromium, 1440 px | Passed map pan, zoom and building selection, v1 migration, 24-hour cap after a simulated 48-hour absence, two-tab settlement, reload without duplicate production, and offline app reload |
 
-### Remaining work
+## Remaining work
 
-Construction, inventory, NPC trading, production and upgrades are Milestone 2. Staffing, utilities, loans, and the ledger follow in Milestone 3. Server-authoritative saves, private worlds, offline economic settlement, and real rankings follow in Milestone 4. The PWA caches the app shell for offline use. Local saves have one supported schema, with migration and multi-tab coordination left for future save formats. Physical-device installation was outside this milestone's verification.
+Advanced staffing and utility management, land expansion, loans, bankruptcy recovery, and a detailed transaction ledger are Milestone 3 work. Multiplayer, server-authoritative time and saves, and rankings are later milestones. Tuning remains provisional and has not been playtested across long sessions. Saves are specific to the browser profile and origin. On browsers without Web Locks, use a single active tab. Physical-device installation and cross-browser gameplay remain unverified.

@@ -1,33 +1,55 @@
-import { useState } from 'react'
-import { normalizeEmpireName } from '../domain/empire'
-import type { Empire, PlotId } from '../domain/empire'
-import { loadSave, writeSave } from '../persistence/localSave'
+import { useCallback, useEffect, useState } from 'react'
+import { saveKey } from '../persistence/localSave'
+import type { Action } from '../simulation/actions'
+import { createLocalSession } from './localSession'
 
-// Access localStorage inside each operation so disabled storage is handled too.
+// Resolve localStorage per operation so blocked storage fails inside the adapter.
 const browserStorage = {
   getItem: (key: string) => window.localStorage.getItem(key),
   setItem: (key: string, value: string) => window.localStorage.setItem(key, value),
 }
 
+function withSaveLock<T>(run: () => T): Promise<T> {
+  if (navigator.locks) return navigator.locks.request(saveKey, () => run())
+  return Promise.resolve().then(run)
+}
+
 export function useEmpire() {
-  const [{ empire, status }, setSession] = useState(() => loadSave(browserStorage))
+  const [session] = useState(() => createLocalSession(browserStorage, Date.now()))
+  const [snapshot, setSnapshot] = useState(session.initial)
+  const [feedback, setFeedback] = useState<{ text: string; error: boolean }>()
+  const [offline, setOffline] = useState<ReturnType<typeof session.run>['offline']>()
 
-  function update(nextEmpire: Empire) {
-    const preserved = status === 'corrupt' || status === 'unsupported'
-    const nextStatus = preserved ? status : writeSave(browserStorage, nextEmpire) ? 'saved' : 'unavailable'
-    setSession({ empire: nextEmpire, status: nextStatus })
-  }
+  const run = useCallback((action?: Action) => withSaveLock(() => {
+    const result = session.run(Date.now(), action)
+    setSnapshot(result)
+    if (result.offline) setOffline(result.offline)
+    return result.error
+  }).catch(() => 'The local save lock is unavailable. Try again.'), [session])
 
-  function rename(value: string) {
-    const name = normalizeEmpireName(value)
-    if (name === null) return false
-    update({ ...empire, name })
-    return true
-  }
+  useEffect(() => {
+    function refresh() {
+      if (document.visibilityState === 'visible') void run()
+    }
+    function sync(event: StorageEvent) {
+      if (event.key === saveKey) refresh()
+    }
+    refresh()
+    const interval = window.setInterval(refresh, 1000)
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('storage', sync)
+    return () => {
+      window.clearInterval(interval)
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('storage', sync)
+    }
+  }, [run])
 
-  function selectPlot(selectedPlotId: PlotId) {
-    if (empire.selectedPlotId !== selectedPlotId) update({ ...empire, selectedPlotId })
-  }
+  const dispatch = useCallback(async (action: Action, success?: string) => {
+    const error = await run(action)
+    setFeedback(error ? { text: error, error: true } : success ? { text: success, error: false } : undefined)
+    return !error
+  }, [run])
 
-  return { empire, status, rename, selectPlot }
+  return { ...snapshot, dispatch, feedback, offline, dismissOffline: () => setOffline(undefined) }
 }

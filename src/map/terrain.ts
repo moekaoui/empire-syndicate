@@ -1,6 +1,8 @@
 import { Container, Graphics, Text } from 'pixi.js'
 import { plots } from '../domain/empire'
 import type { PlotId } from '../domain/empire'
+import type { Buildings } from '../domain/economy'
+import { drawBuilding } from './buildingArt'
 
 const tileWidth = 112
 const tileHeight = 58
@@ -25,7 +27,9 @@ export function createTerrain() {
   const land = new Graphics()
   const details = new Graphics()
   const markers = new Container()
-  world.addChild(land, details, markers)
+  const structures = new Graphics()
+  const labels = new Container()
+  world.addChild(land, details, markers, structures, labels)
 
   for (let row = -3; row <= 5; row++) {
     for (let column = -3; column <= 5; column++) {
@@ -62,25 +66,36 @@ export function createTerrain() {
     })
     marker.anchor.set(.5)
     marker.position.set(x, y)
-    markers.addChild(outline, marker)
+    markers.addChild(outline)
+    labels.addChild(marker)
     return { plot, x, y, outline, marker }
   })
 
-  function select(id: PlotId) {
+  let visibleBuildings: Buildings = {}
+
+  function update(id: PlotId, buildings: Buildings) {
+    visibleBuildings = buildings
+    structures.clear()
     for (const { plot, x, y, outline, marker } of outlines) {
       const selected = plot.id === id
       diamond(outline.clear(), x, y, 4)
         .fill(selected ? 0x526648 : 0x3b5848)
         .stroke({ color: selected ? 0xe6c47f : 0x7e9f81, width: selected ? 2.5 : 1 })
+      const building = buildings[plot.id]
+      marker.y = building ? y + 19 : y
+      if (building) drawBuilding(structures, x, y, building)
       marker.style.fill = selected ? 0xffdda0 : 0xe1ecdf
     }
   }
 
+  const frontFirst = [...outlines].reverse()
+
   function pick(x: number, y: number) {
-    return outlines.find(plot =>
-      Math.abs(x - plot.x) / (tileWidth / 2) + Math.abs(y - plot.y) / (tileHeight / 2) <= 1,
+    return frontFirst.find(({ plot, x: centerX, y: centerY }) =>
+      (visibleBuildings[plot.id] && Math.abs(x - centerX) < 22 && y >= centerY - 42 && y <= centerY + 9) ||
+      Math.abs(x - centerX) / (tileWidth / 2) + Math.abs(y - centerY) / (tileHeight / 2) <= 1,
     )?.plot.id
   }
 
-  return { world, select, pick }
+  return { world, update, pick }
 }
