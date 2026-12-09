@@ -5,7 +5,7 @@ import type { PlotId } from '../domain/empire'
 
 export function entry(management: Management, at: number, kind: EntryKind, amount: number, description: string) {
   const history = management.ledger
-  if (kind === 'operations' || kind === 'trade') {
+  if (kind === 'operations' || kind === 'trade' || kind === 'freight') {
     const hour = Math.floor(at / 3_600_000)
     for (let i = history.length - 1; i >= 0; i--) {
       const old = history[i]

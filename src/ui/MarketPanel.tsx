@@ -6,6 +6,7 @@ import { marketEpochMs, marketQuote } from '../simulation/market'
 import { money } from './economyText'
 import { capacity } from '../domain/management'
 import { MarketPolicies } from './MarketPolicies'
+import { freightQuote, standardFreight } from '../simulation/freight'
 
 export function MarketPanel({ empire, now, dispatch }: {
   empire: Economy
@@ -14,18 +15,21 @@ export function MarketPanel({ empire, now, dispatch }: {
 }) {
   const [resource, setResource] = useState<ResourceId>('logs')
   const [units, setUnits] = useState('6')
-  const storageCapacity = capacity(empire.management.extraPlots)
+  const storageCapacity = capacity(empire.management.extraPlots, empire.management.hubLevel)
   const quantity = Number(units)
   const validQuantity = Number.isSafeInteger(quantity) && quantity > 0 && quantity <= storageCapacity
   const used = storedUnits(empire.inventory)
   const quote = marketQuote(resource, now)
   const maxBuy = Math.min(storageCapacity - used, Math.floor(empire.cashCents / quote.buy))
   const maxSell = empire.inventory[resource]
+  const delivery = freightQuote(empire.management, resource, now, validQuantity ? quantity : 0)
+  const freight = standardFreight(empire.management, resource, now)
   const untilUpdate = Math.ceil((marketEpochMs - now % marketEpochMs) / 1000)
 
   function trade(kind: 'buy' | 'sell') {
-    return dispatch({ kind, resource, quantity, limit: quote[kind] },
-      `${kind === 'buy' ? 'Bought' : 'Sold'} ${quantity} units of ${resources[resource].name.toLowerCase()}.`)
+    const order = kind === 'buy' ? { kind, resource, quantity, limit: quote.buy } as const
+      : { kind, resource, quantity, limit: quote.sell, minimumProceeds: delivery.net } as const
+    return dispatch(order, `${kind === 'buy' ? 'Bought' : 'Sold'} ${quantity} units of ${resources[resource].name.toLowerCase()}.`)
   }
 
   return (
@@ -62,9 +66,12 @@ export function MarketPanel({ empire, now, dispatch }: {
           <button className="primary" type="button" disabled={!validQuantity || quantity > maxBuy}
             onClick={() => void trade('buy')}>Buy{validQuantity ? ` · ${money(quantity * quote.buy)}` : ''}</button>
           <button className="outline" type="button" disabled={!validQuantity || quantity > maxSell}
-            onClick={() => void trade('sell')}>Sell{validQuantity ? ` · ${money(quantity * quote.sell)}` : ''}</button>
+            onClick={() => void trade('sell')}>Sell{validQuantity ? ` · ${money(delivery.net)}` : ''}</button>
         </div>
         <p>Can buy {maxBuy} units · Can sell {maxSell} units</p>
+        <p>Standard freight remaining today · {freight.remaining} units, including {freight.automatic} for automatic sales.</p>
+        {validQuantity && <p>Sale value {money(delivery.gross)} · Freight {money(delivery.fee)}
+          {delivery.overflow > 0 && ` · ${delivery.overflow} units at overflow rates`}</p>}
       </section>
     </div>
     <MarketPolicies empire={empire} now={now} resource={resource} dispatch={dispatch} />

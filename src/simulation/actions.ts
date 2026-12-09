@@ -1,18 +1,19 @@
 import { expansionPlots, normalizeEmpireName } from '../domain/empire'
 import type { PlotId } from '../domain/empire'
 import {
-  businessIds, createEconomy, cycleMs, getBusiness, maxLevel, resourceIds, salvageValue,
+  buildingInvestment, businessIds, createEconomy, cycleMs, getBusiness, maxLevel, resourceIds, salvageValue, storedUnits,
   totalOperatingCost, upgradeCost,
 } from '../domain/economy'
 import type { BusinessId, Economy, ResourceId } from '../domain/economy'
 import {
-  automationMs, capacity, createSite, dayMs, landValue, outstanding, ownedPlots, recoveryCash,
+  automationMs, capacity, createSite, dayMs, hub, landValue, outstanding, ownedPlots, recoveryCash,
   staffingOptions, wageOptions,
 } from '../domain/management'
 import type { LoanTerm, Staffing, TradeRule, WageRate } from '../domain/management'
 import { distress, openLoan, payLoan } from './banking'
 import { entry } from './ledger'
-import { marketQuote } from './market'
+import { inventoryLiquidation } from './freight'
+import { tuning } from '../domain/tuning'
 import { hasAutomation, settle } from './production'
 import type { Settlement } from './production'
 import { repairSite } from './site'
@@ -26,10 +27,12 @@ export type Action =
   | { kind: 'pause'; plot: PlotId; paused: boolean }
   | { kind: 'demolish'; plot: PlotId }
   | { kind: 'buy'; resource: ResourceId; quantity: number; limit?: number }
-  | { kind: 'sell'; resource: ResourceId; quantity: number; limit?: number }
+  | { kind: 'sell'; resource: ResourceId; quantity: number; limit?: number; minimumProceeds?: number }
   | { kind: 'staff'; plot: PlotId; staffing: Staffing; wageRate: WageRate; autoRepair: boolean }
   | { kind: 'repair'; plot: PlotId }
   | { kind: 'land'; plot: PlotId }
+  | { kind: 'release-land'; plot: PlotId }
+  | { kind: 'hub'; level: number }
   | { kind: 'policies'; allowGrid: boolean; cashReserve: number }
   | { kind: 'rule'; resource: ResourceId; rule: TradeRule }
   | { kind: 'borrow'; amount: number; term: LoanTerm }
@@ -62,8 +65,9 @@ function apply(state: Economy, now: number, action: Action): string | undefined 
       return
     }
     case 'buy':
+      return trade(state, now, 'buy', action.resource, action.quantity, action.limit)
     case 'sell':
-      return trade(state, now, action.kind, action.resource, action.quantity, action.limit)
+      return trade(state, now, 'sell', action.resource, action.quantity, action.limit, false, action.minimumProceeds)
     case 'policies':
       if (!Number.isSafeInteger(action.cashReserve) || action.cashReserve < 0) return 'Enter a valid cash reserve.'
       management.allowGrid = action.allowGrid
@@ -74,7 +78,7 @@ function apply(state: Economy, now: number, action: Action): string | undefined 
       if (!resourceIds.includes(action.resource) || !Number.isSafeInteger(rule.buyBelow) ||
           !Number.isSafeInteger(rule.sellAbove) || !Number.isSafeInteger(rule.dailyLimit) ||
           rule.buyBelow < 0 || rule.sellAbove < 0 || rule.dailyLimit < 0 ||
-          Math.max(rule.buyBelow, rule.sellAbove) > capacity(management.extraPlots) ||
+          Math.max(rule.buyBelow, rule.sellAbove) > capacity(management.extraPlots, management.hubLevel) ||
           (rule.buyEnabled && rule.sellEnabled && rule.buyBelow > rule.sellAbove)) {
         return 'Use valid thresholds with the buy target at or below the sell threshold.'
       }
@@ -89,13 +93,44 @@ function apply(state: Economy, now: number, action: Action): string | undefined 
       return openLoan(state, now, action.amount, action.term)
     case 'repay':
       return payLoan(state, now, action.full)
+    case 'hub': {
+      if (action.level !== management.hubLevel + 1 || action.level >= tuning.freight.hubs.length) {
+        return 'Choose the next logistics hub tier.'
+      }
+      const cost = hub(action.level).cost
+      const error = capital(state, now, cost, 'construction', `Expanded logistics hub · Tier ${action.level}`)
+      if (error) return error
+      management.hubLevel = action.level
+      management.hubInvestment += cost
+      return
+    }
     case 'land': {
       const land = expansionPlots[management.extraPlots]
       if (!land || land.id !== action.plot) return 'Only the next plot is available for purchase.'
       const error = capital(state, now, land.price, 'construction', `Bought land · ${land.name}`)
       if (error) return error
       management.extraPlots++
+      management.landInvestments.push(land.price)
       state.selectedPlotId = land.id
+      return
+    }
+    case 'release-land': {
+      const last = expansionPlots[management.extraPlots - 1]
+      const cost = management.landInvestments.at(-1)
+      if (!last || last.id !== action.plot || !cost || state.buildings[last.id]) {
+        return 'Only the last purchased plot can be sold, and it must be vacant.'
+      }
+      const space = capacity(management.extraPlots - 1, management.hubLevel)
+      if (storedUnits(state.inventory) > space) return 'Free enough inventory space before selling this plot.'
+      const error = capital(state, now, Math.floor(cost / 2), 'salvage', `Sold land · ${last.name}`)
+      if (error) return error
+      management.extraPlots--
+      management.landInvestments.pop()
+      for (const rule of Object.values(management.rules)) {
+        rule.buyBelow = Math.min(rule.buyBelow, space)
+        rule.sellAbove = Math.min(rule.sellAbove, space)
+      }
+      if (state.selectedPlotId === last.id) state.selectedPlotId = 'central-works'
       return
     }
     case 'recover': {
@@ -127,7 +162,7 @@ function apply(state: Economy, now: number, action: Action): string | undefined 
     const definition = getBusiness(action.business)
     const error = capital(state, now, definition.cost, 'construction', `Built ${definition.name} · ${plotInfo.name}`)
     if (error) return error
-    state.buildings[plot] = { business: action.business, level: 1, paused: false, nextCycleAt: now + cycleMs }
+    state.buildings[plot] = { business: action.business, level: 1, paused: false, nextCycleAt: now + cycleMs, investedCents: definition.cost }
     management.sites[plot] = createSite()
     state.selectedPlotId = plot
     return
@@ -137,9 +172,11 @@ function apply(state: Economy, now: number, action: Action): string | undefined 
   switch (action.kind) {
     case 'upgrade': {
       if (building.level >= maxLevel) return 'This business is already at its maximum level.'
-      const error = capital(state, now, upgradeCost(building.business, building.level), 'construction',
+      const cost = upgradeCost(building.business, building.level)
+      const error = capital(state, now, cost, 'construction',
         `Upgraded business · ${plotInfo.name}`)
       if (error) return error
+      building.investedCents = buildingInvestment(building) + cost
       building.level++
       building.nextCycleAt = now + cycleMs
       return
@@ -183,15 +220,15 @@ export function transact(state: Economy, now: number, action?: Action): Settleme
 }
 
 export function financialSummary(state: Economy, now: number) {
-  const { finance, inventory, management } = state
+  const { finance, management } = state
   const operations = totalOperatingCost(finance)
-  const expenses = finance.purchases + operations
+  const expenses = finance.purchases + operations + finance.freight
   const profit = finance.revenue - expenses
-  const assets = landValue(management.extraPlots) + ownedPlots(management.extraPlots).reduce((sum, { id }) => {
+  const assets = landValue(management) + Math.floor(management.hubInvestment / 2) + ownedPlots(management.extraPlots).reduce((sum, { id }) => {
     const building = state.buildings[id]
     return sum + (building ? salvageValue(building) : 0)
   }, 0)
-  const goods = resourceIds.reduce((sum, id) => sum + inventory[id] * marketQuote(id, now).sell, 0)
+  const goods = inventoryLiquidation(state, now)
   const debt = outstanding(management.loan)
   return { operations, expenses, profit, assets, goods, debt, netWorth: state.cashCents + assets + goods - debt }
 }

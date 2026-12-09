@@ -1,9 +1,10 @@
 import { expansionPlots, starterPlots } from './empire'
 import type { PlotId } from './empire'
+import { tuning } from './tuning'
 import type { ResourceId } from './economy'
 
 export const dayMs = 86_400_000
-export const automationMs = 300_000
+export const automationMs = tuning.automation.interval
 export const ledgerLimit = 120
 export const staffingOptions = [50, 75, 100, 125] as const
 export type Staffing = (typeof staffingOptions)[number]
@@ -27,13 +28,12 @@ export function createSite(): Site {
   return { staffing: 100, wageRate: 100, condition: 1000, autoRepair: true, stats: { ...emptyBusinessStats } }
 }
 
-export const loanTerms = [3, 7] as const
+export const loanTerms = [3, 7, 14] as const
 export type LoanTerm = (typeof loanTerms)[number]
-export const loanRatePercent = 1
-export const loanFeePercent = 2
-export const loanMin = 100_000
-export const loanMax = 1_000_000
-export const recoveryCash = 800_000
+export const loanFeePercent = tuning.bank.feePercent
+export const loanMin = tuning.bank.min
+export const loanMax = tuning.bank.max
+export const recoveryCash = tuning.bank.recoveryCash
 
 export interface Loan {
   principal: number
@@ -42,6 +42,7 @@ export interface Loan {
   installment: number
   nextDueAt: number
   missed: number
+  rateBps: number
 }
 
 export interface TradeRule {
@@ -56,9 +57,9 @@ export interface Rule extends TradeRule {
   spent: number
 }
 
-export const defaultRule: TradeRule = { buyBelow: 30, sellAbove: 60, dailyLimit: 100_000, buyEnabled: false, sellEnabled: false }
+export const defaultRule: TradeRule = { buyBelow: tuning.automation.defaultBuy, sellAbove: tuning.automation.defaultSell, dailyLimit: tuning.automation.defaultBudget, buyEnabled: false, sellEnabled: false }
 
-export const entryKinds = ['trade', 'operations', 'repair', 'capital', 'loan', 'principal', 'interest', 'recovery'] as const
+export const entryKinds = ['trade', 'freight', 'operations', 'repair', 'capital', 'loan', 'principal', 'interest', 'recovery'] as const
 export type EntryKind = (typeof entryKinds)[number]
 export interface Entry {
   at: number
@@ -69,6 +70,13 @@ export interface Entry {
 
 export interface Management {
   extraPlots: number
+  landInvestments: number[]
+  hubLevel: number
+  hubInvestment: number
+  freightDay: number
+  freightUsed: number
+  automaticFreightUsed: number
+  shipments: Partial<Record<ResourceId, { total: number; automatic: number }>>
   sites: Partial<Record<PlotId, Site>>
   allowGrid: boolean
   cashReserve: number
@@ -84,7 +92,7 @@ export interface Management {
 
 export function createManagement(now: number): Management {
   return {
-    extraPlots: 0, sites: {}, allowGrid: true, cashReserve: 100_000, rules: {},
+    extraPlots: 0, landInvestments: [], hubLevel: 0, hubInvestment: 0, freightDay: Math.floor(now / dayMs), freightUsed: 0, automaticFreightUsed: 0, shipments: {}, sites: {}, allowGrid: true, cashReserve: tuning.automation.reserve, rules: {},
     nextAutomationAt: now + automationMs, loan: null, interestPaid: 0, recoveries: 0, ledger: [], origin: {},
   }
 }
@@ -93,12 +101,16 @@ export function ownedPlots(extra: number) {
   return [...starterPlots, ...expansionPlots.slice(0, extra)]
 }
 
-export function capacity(extra: number) {
-  return 500 + 100 * extra
+export function hub(level: number) {
+  return tuning.freight.hubs[level] ?? tuning.freight.hubs[0]
 }
 
-export function landValue(extra: number) {
-  return expansionPlots.slice(0, extra).reduce((sum, plot) => sum + Math.floor(plot.price / 2), 0)
+export function capacity(extra: number, hubLevel = 0) {
+  return tuning.warehouse.base + tuning.warehouse.perPlot * extra + hub(hubLevel).storage
+}
+
+export function landValue(management: Management) {
+  return management.landInvestments.reduce((sum, price) => sum + Math.floor(price / 2), 0)
 }
 
 export function outstanding(loan: Loan | null) {

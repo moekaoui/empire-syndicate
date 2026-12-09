@@ -1,3 +1,5 @@
+import { tuning } from './tuning'
+
 export const starterPlots = [
   { id: 'north-yard', name: 'North Yard', column: 1, row: 0 },
   { id: 'iron-crossing', name: 'Iron Crossing', column: 0, row: 1 },
@@ -7,19 +9,19 @@ export const starterPlots = [
 ] as const
 
 export const expansionPlots = [
-  { id: 'pine-ridge', name: 'Pine Ridge', column: 2, row: 0, price: 650_000 },
-  { id: 'west-landing', name: 'West Landing', column: 0, row: 2, price: 3_000_000 },
-  { id: 'river-terminal', name: 'River Terminal', column: 2, row: 2, price: 7_500_000 },
-  { id: 'highland', name: 'Highland', column: 3, row: 0, price: 16_000_000 },
-  { id: 'rail-junction', name: 'Rail Junction', column: 3, row: 1, price: 32_000_000 },
-  { id: 'outer-basin', name: 'Outer Basin', column: 3, row: 2, price: 60_000_000 },
+  { id: 'pine-ridge', name: 'Pine Ridge', column: 2, row: 0, price: tuning.landPrices[0] },
+  { id: 'west-landing', name: 'West Landing', column: 0, row: 2, price: tuning.landPrices[1] },
+  { id: 'river-terminal', name: 'River Terminal', column: 2, row: 2, price: tuning.landPrices[2] },
+  { id: 'highland', name: 'Highland', column: 3, row: 0, price: tuning.landPrices[3] },
+  { id: 'rail-junction', name: 'Rail Junction', column: 3, row: 1, price: tuning.landPrices[4] },
+  { id: 'outer-basin', name: 'Outer Basin', column: 3, row: 2, price: tuning.landPrices[5] },
 ] as const
 
 export const plots = [...starterPlots, ...expansionPlots] as const
 
 export type PlotId = (typeof plots)[number]['id']
 export const maxEmpireNameLength = 40
-export const startingCashCents = 2_500_000
+export const startingCashCents = tuning.startingCash
 
 export interface Empire {
   name: string

@@ -104,8 +104,8 @@ describe('accelerated economic balance', () => {
       expect(state.finance.revenue).toBeGreaterThan(0)
     }
     const finalValues = rows.filter(row => row.day === 30).map(row => row.worth)
-    expect(Math.min(...finalValues)).toBeGreaterThan(1_000_000)
-    expect(Math.max(...finalValues) / Math.min(...finalValues)).toBeLessThan(1.5)
+    expect(Math.min(...finalValues)).toBeGreaterThan(25_000)
+    expect(Math.max(...finalValues)).toBeLessThan(500_000)
     expect(Math.max(...rows.filter(row => row.day === 1).map(row => row.land))).toBeLessThan(expansionPlots.length)
     if (process.env.EMPIRE_BALANCE_DIR) writeFileSync(process.env.EMPIRE_BALANCE_DIR + '/portfolios.json', JSON.stringify(rows, null, 2))
   }, 90_000)

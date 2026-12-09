@@ -5,6 +5,7 @@ import { createSite, staffingOptions, wageOptions } from '../domain/management'
 import type { Staffing, WageRate } from '../domain/management'
 import type { Action } from '../simulation/actions'
 import { inspectSite, repairCost } from '../simulation/site'
+import { tuning } from '../domain/tuning'
 import { money, recipeText } from './economyText'
 
 export type Dispatch = (action: Action, success?: string) => Promise<boolean>
@@ -36,7 +37,7 @@ export function SiteManagement({ empire, building, plot, now, dispatch }: {
           <label>Wage rate<select name="wages" defaultValue={site.wageRate}>
             {wageOptions.map(value => <option key={value} value={value}>{value}% of standard pay</option>)}
           </select></label>
-          <p>Staffing changes input use and output. Higher pay improves output per unit of input. A 125% crew costs 160% of standard crew wages and wears equipment faster.</p>
+          <p>Staffing changes input use and output. Higher pay improves output per unit of input. A {tuning.labor.overtimeCrew}% crew costs {tuning.labor.overtimeWages}% of standard crew wages and wears equipment faster.</p>
           <label className="check-label"><input name="repair" type="checkbox" defaultChecked={site.autoRepair} /> Auto-repair at 55% condition</label>
           <button className="outline" type="submit">Save workforce policy</button>
         </form>
@@ -49,6 +50,7 @@ export function SiteManagement({ empire, building, plot, now, dispatch }: {
       <details className="management-details">
         <summary>Business analytics</summary>
         <dl className="cost-lines">
+          <div><dt>Throughput vs level 1</dt><dd>{tuning.upgrades.throughputPercent[building.level - 1]}%</dd></div>
           <div><dt>Rated productivity</dt><dd>{plan.efficiency}%</dd></div>
           <div><dt>Cycles completed</dt><dd>{stats.completed} / {stats.attempted}</dd></div>
           <div><dt>Units produced</dt><dd>{stats.produced}</dd></div>
@@ -59,9 +61,9 @@ export function SiteManagement({ empire, building, plot, now, dispatch }: {
           <div><dt>Break-even sell price per unit</dt><dd>{money(perUnit)}</dd></div>
           <div><dt>Estimated capital payback</dt><dd>{cycles === undefined ? 'Negative margin' : `${cycles} cycles`}</dd></div>
         </dl>
-        <p>Production profit values output at the market sell quote and deducts inputs and operating costs.
+        <p>Production profit uses sale proceeds after estimated freight and deducts inputs and operating costs.
           Sales include identifiable output sold from the shared warehouse.</p>
-        <p>Standard recipe {recipeText(building.business, building.level)}.</p>
+        <p>Level-one recipe {recipeText(building.business)}.</p>
       </details>
     </>
   )

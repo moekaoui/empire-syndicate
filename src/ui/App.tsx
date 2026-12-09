@@ -41,7 +41,7 @@ export function App() {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
   const plots = ownedPlots(empire.management.extraPlots)
-  const storageCapacity = capacity(empire.management.extraPlots)
+  const storageCapacity = capacity(empire.management.extraPlots, empire.management.hubLevel)
   const selectPlot = useCallback((plot: PlotId) => { void dispatch({ kind: 'select', plot }) }, [dispatch])
 
   function navigate(next: Section) {
