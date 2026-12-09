@@ -8,6 +8,7 @@ import { financialSummary } from '../simulation/actions'
 import { capacity, ownedPlots } from '../domain/management'
 import { BuildPanel } from './BuildPanel'
 import { FinancePanel } from './FinancePanel'
+import { OpeningOrders } from './OpeningOrders'
 import { MarketPanel } from './MarketPanel'
 import { PlotDetails } from './PlotDetails'
 import { money } from './economyText'
@@ -41,7 +42,7 @@ export function App() {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
   const plots = ownedPlots(empire.management.extraPlots)
-  const storageCapacity = capacity(empire.management.extraPlots)
+  const storageCapacity = capacity(empire.management.extraPlots, empire.management.hubLevel)
   const selectPlot = useCallback((plot: PlotId) => { void dispatch({ kind: 'select', plot }) }, [dispatch])
 
   function navigate(next: Section) {
@@ -107,6 +108,7 @@ export function App() {
               <li>Open Market to sell output and free warehouse space. Use the electricity stock or leave NPC grid backup enabled.</li>
               <li>Open your business's workforce controls to tune costs. Set market rules and automatic repairs before extended operation.</li>
             </ol>
+            <OpeningOrders orders={empire.management.openingOrders} />
           </details>
           <dl className="stats empire-stats">
             <div><dt>Cash balance</dt><dd>{money(empire.cashCents)}</dd></div>

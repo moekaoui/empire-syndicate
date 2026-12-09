@@ -1,7 +1,10 @@
+import { useState } from 'react'
 import { businessIds, getBusiness } from '../domain/economy'
 import type { Economy } from '../domain/economy'
 import { expansionPlots, plots } from '../domain/empire'
 import type { Action } from '../simulation/actions'
+import { hub } from '../domain/management'
+import { tuning } from '../domain/tuning'
 import { money, recipeText } from './economyText'
 
 export function BuildPanel({ empire, dispatch, showEmpire }: {
@@ -9,8 +12,13 @@ export function BuildPanel({ empire, dispatch, showEmpire }: {
   dispatch: (action: Action, success?: string) => Promise<boolean>
   showEmpire: () => void
 }) {
+  const [confirmLandSale, setConfirmLandSale] = useState(false)
   const selected = plots.find(plot => plot.id === empire.selectedPlotId)
+  const lastLand = expansionPlots[empire.management.extraPlots - 1]
+  const resale = Math.floor((empire.management.landInvestments.at(-1) ?? 0) / 2)
   const nextLand = expansionPlots[empire.management.extraPlots]
+  const hubLevel = empire.management.hubLevel
+  const nextHub = hubLevel + 1 < tuning.freight.hubs.length ? hub(hubLevel + 1) : undefined
   const occupied = empire.buildings[empire.selectedPlotId] !== undefined
   return (
     <section aria-label="Construction">
@@ -23,6 +31,26 @@ export function BuildPanel({ empire, dispatch, showEmpire }: {
         {nextLand && <button className="primary" type="button" disabled={empire.cashCents < nextLand.price}
           onClick={() => void dispatch({ kind: 'land', plot: nextLand.id }, `${nextLand.name} purchased.`)}>
           Buy {nextLand.name} · {money(nextLand.price)}
+        </button>}
+      </section>
+      {lastLand && !empire.buildings[lastLand.id] && <section className="panel section-content build-site" aria-label="Release land">
+        <p>Sell the last vacant expansion, {lastLand.name}, for {money(resale)}. Warehouse capacity falls by {tuning.warehouse.perPlot} units.</p>
+        {confirmLandSale ? <div className="plot-actions">
+          <button className="danger" type="button" onClick={() => void dispatch(
+            { kind: 'release-land', plot: lastLand.id }, `${lastLand.name} sold.`,
+          ).then(ok => { if (ok) setConfirmLandSale(false) })}>Confirm land sale</button>
+          <button className="outline" type="button" onClick={() => setConfirmLandSale(false)}>Cancel</button>
+        </div> : <button className="outline" type="button" onClick={() => setConfirmLandSale(true)}>Sell {lastLand.name}</button>}
+      </section>}
+      <section className="panel section-content build-site" aria-label="Logistics investments">
+        <div><h2>Logistics hub · Tier {hubLevel}</h2>
+          <p>{money(hub(hubLevel).routeValue)} per-resource daily freight · {money(hub(hubLevel).networkValue)} total across the estate.</p>
+          {nextHub && <p>Next tier adds {nextHub.storage - hub(hubLevel).storage} warehouse units and
+            {' '}{money(nextHub.networkValue - hub(hubLevel).networkValue)} in total daily freight.</p>}
+        </div>
+        {nextHub && <button className="primary" type="button" disabled={empire.cashCents < nextHub.cost}
+          onClick={() => void dispatch({ kind: 'hub', level: hubLevel + 1 }, 'Logistics hub expanded.')}>
+          Expand logistics · {money(nextHub.cost)}
         </button>}
       </section>
       <div className="business-grid">

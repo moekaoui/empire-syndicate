@@ -193,7 +193,7 @@ describe('automatic resource orders', () => {
     state = run(state, { kind: 'rule', resource: 'logs', rule: { ...defaultRule, buyEnabled: true, buyBelow: 50 } })
     const result = transact(state, now + automationMs)
     expect(result.state.inventory).toMatchObject({ grain: 10, logs: 50 })
-    expect(result.state.management.ledger.map(row => row.description)).toEqual(['Auto Sold grain', 'Auto Bought logs'])
+    expect(result.state.management.ledger.map(row => row.description)).toEqual(['Freight · grain', 'Auto Sold grain', 'Auto Bought logs'])
     const reserve = { ...state, cashCents: 100_000, inventory: { ...state.inventory, grain: 0 } }
     expect(transact(reserve, now + automationMs).state.inventory.logs).toBe(0)
   })

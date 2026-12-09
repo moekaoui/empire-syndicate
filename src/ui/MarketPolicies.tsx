@@ -11,7 +11,7 @@ export function MarketPolicies({ empire, now, resource, dispatch }: {
   const savedRule = management.rules[resource]
   const rule = savedRule ?? defaultRule
   const spent = savedRule?.day === Math.floor(now / dayMs) ? savedRule.spent : 0
-  const available = capacity(management.extraPlots)
+  const available = capacity(management.extraPlots, management.hubLevel)
 
   return (
     <div className="policy-layout">
@@ -48,7 +48,7 @@ export function MarketPolicies({ empire, now, resource, dispatch }: {
           <label>Keep units before selling<input name="keep" type="number" min="0" max={available} step="1" required defaultValue={rule.sellAbove} /></label>
           <button className="outline" type="submit">Save automatic trading rule</button>
         </form>
-        <p>Rules run every five minutes. Sell rules run first. Restocks respect the daily limit, cash reserve, and available warehouse space.</p>
+        <p>Rules run every five minutes. Sell rules use standard freight first. Sites hold surplus production once automatic freight is used and the stock you chose to keep is full. Restocks respect their budgets and warehouse space.</p>
       </section>
     </div>
   )

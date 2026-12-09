@@ -46,6 +46,9 @@ export function PlotDetails({ empire, now, dispatch, showBuild, showMarket }: {
       statusText = `Missing ${status.missing.map(({ resource, quantity }) =>
         `${quantity} ${resources[resource].name.toLowerCase()}`).join(' and ')}.`
       break
+    case 'freight':
+      statusText = 'Automatic freight is used up and reserve stock is full. Ship from Market or expand logistics.'
+      break
     case 'storage':
       statusText = `Warehouse full. Free ${status.spaceNeeded} more units to produce.`
       break
@@ -79,7 +82,7 @@ export function PlotDetails({ empire, now, dispatch, showBuild, showMarket }: {
         {margin < 0 ? 'Projected loss' : 'Projected margin'} of {money(Math.abs(margin))} per cycle at current market prices.
         Cash falls when production runs and rises when you sell the output.
       </p>
-      {(status.kind === 'inputs' || status.kind === 'power' || status.kind === 'storage') &&
+      {(status.kind === 'inputs' || status.kind === 'power' || status.kind === 'storage' || status.kind === 'freight') &&
         <button className="outline" type="button" onClick={showMarket}>Open marketplace</button>}
       <SiteManagement empire={empire} building={building} plot={plot} now={now} dispatch={dispatch} />
       <div className="plot-actions">

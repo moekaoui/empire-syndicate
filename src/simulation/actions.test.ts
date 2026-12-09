@@ -6,6 +6,8 @@ import {
 import type { Economy } from '../domain/economy'
 import { financialSummary, transact } from './actions'
 import type { Action } from './actions'
+import { tuning } from '../domain/tuning'
+import { freightQuote } from './freight'
 import { marketEpochMs, marketQuote } from './market'
 
 const now = 1_800_000_000_000
@@ -25,7 +27,7 @@ describe('construction and plot actions', () => {
     const cost = getBusiness(business).cost
     expect(state.cashCents).toBe(2_500_000 - cost)
     expect(state.finance.construction).toBe(cost)
-    expect(state.buildings[plot]).toEqual({ business, level: 1, paused: false, nextCycleAt: now + cycleMs })
+    expect(state.buildings[plot]).toEqual({ business, level: 1, paused: false, nextCycleAt: now + cycleMs, investedCents: cost })
     expect(initial.buildings).toEqual({})
   })
 
@@ -49,7 +51,7 @@ describe('construction and plot actions', () => {
     expect(transact(paused, now + cycleMs).produced).toBe(0)
     const resumed = apply(paused, { kind: 'pause', plot, paused: false }, now + cycleMs)
     expect(transact(resumed, now + cycleMs * 2 - 1).produced).toBe(0)
-    expect(transact(resumed, now + cycleMs * 2).state.inventory.logs).toBe(12)
+    expect(transact(resumed, now + cycleMs * 2).state.inventory.logs).toBe(Math.floor(6 * tuning.upgrades.throughputPercent[1] / 100))
 
     const building = resumed.buildings[plot]
     if (!building) throw new Error('Missing building')
@@ -82,13 +84,16 @@ describe('market transactions', () => {
 
     const sold = apply(bought, { kind: 'sell', resource: 'logs', quantity: 5 })
     expect(sold.inventory.logs).toBe(3)
-    expect(sold.cashCents).toBe(bought.cashCents + quote.sell * 5)
+    const delivery = freightQuote(bought.management, 'logs', now, 5)
+    const goods = freightQuote(sold.management, 'logs', now, 3).net
+    expect(sold.cashCents).toBe(bought.cashCents + delivery.net)
+    expect(sold.finance.freight).toBe(delivery.fee)
     expect(sold.finance.revenue).toBe(quote.sell * 5)
     expect(financialSummary(sold, now)).toMatchObject({
-      goods: quote.sell * 3,
-      expenses: quote.buy * 8,
-      profit: quote.sell * 5 - quote.buy * 8,
-      netWorth: sold.cashCents + quote.sell * 3,
+      goods,
+      expenses: quote.buy * 8 + delivery.fee,
+      profit: delivery.net - quote.buy * 8,
+      netWorth: sold.cashCents + goods,
     })
   })
 

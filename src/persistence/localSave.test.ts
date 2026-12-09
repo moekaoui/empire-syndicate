@@ -71,7 +71,8 @@ describe('versioned local save', () => {
     const built = transact(createEconomy(now), now, { kind: 'construct', plot: 'central-works', business: 'farm' }).state
     const legacy = {
       name: built.name, cashCents: built.cashCents, selectedPlotId: built.selectedPlotId,
-      buildings: built.buildings, finance: built.finance, inventory: { ...built.inventory, grain: 14 },
+      buildings: { 'central-works': { business: 'farm', level: 1, paused: false, nextCycleAt: now + cycleMs } },
+      finance: built.finance, inventory: { ...built.inventory, grain: 14 },
       settledAt: now,
     }
     const storage = memoryStorage(JSON.stringify({ version: 2, empire: legacy }))
@@ -82,6 +83,34 @@ describe('versioned local save', () => {
     expect(settled.state.inventory.grain).toBe(22)
     expect(writeSave(storage, settled.state)).toBe(true)
     expect(loadSave(storage, now + cycleMs).empire).toEqual(settled.state)
+  })
+
+  it('preserves version 3 investment basis, rates, and cursors while adding freight state', () => {
+    const stamp = now + cycleMs
+    const estate = createEconomy(now)
+    const old = {
+      ...estate,
+      cashCents: 1_550_000,
+      selectedPlotId: 'pine-ridge',
+      buildings: { 'pine-ridge': { business: 'sawmill', level: 2, paused: false, nextCycleAt: stamp } },
+      management: {
+        ...estate.management,
+        extraPlots: 1,
+        loan: { principal: 300_000, duePrincipal: 0, interestDue: 0, installment: 100_000,
+          nextDueAt: now + 86_400_000, missed: 0 },
+      },
+    }
+    const loaded = loadSave(memoryStorage(JSON.stringify({ version: 3, empire: old })), now)
+    expect(loaded).toMatchObject({
+      migrated: true,
+      status: 'saved',
+      empire: {
+        cashCents: old.cashCents,
+        buildings: { 'pine-ridge': { investedCents: 696_000, level: 2, nextCycleAt: stamp } },
+        finance: { freight: 0 },
+        management: { landInvestments: [650_000], hubLevel: 0, freightUsed: 0, loan: { rateBps: 100 } },
+      },
+    })
   })
 
   it('round-trips an expanded estate with production provenance, policies and debt', () => {
@@ -112,7 +141,7 @@ describe('versioned local save', () => {
   })
 
   it('recognizes unsupported formats and handles unavailable storage', () => {
-    const storage = memoryStorage('{"version":4,"payload":"future data"}')
+    const storage = memoryStorage('{"version":5,"payload":"future data"}')
     expect(loadSave(storage, now).status).toBe('unsupported')
     storage.setItem.mockImplementation(() => { throw new Error('Quota exhausted') })
     expect(writeSave(storage, createEconomy(now))).toBe(false)

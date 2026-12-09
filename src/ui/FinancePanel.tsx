@@ -18,12 +18,13 @@ export function FinancePanel({ empire, now, dispatch }: { empire: Economy; now: 
         <div><dt>Cash-basis operating profit</dt><dd className={summary.profit < 0 ? 'loss' : undefined}>{money(summary.profit)}</dd></div>
       </dl>
       {summary.profit < 0 && <p className="finance-notice">
-        Cash-basis operating loss. Sales revenue is below purchases and operating costs. Unsold stock contributes to net worth.
+        Cash-basis operating loss. Sales revenue is below purchases, freight, and operating costs. Unsold stock contributes to net worth.
       </p>}
       <div className="finance-layout">
         <section className="panel section-content">
           <h2>Current estate expenses</h2>
           <dl className="finance-lines">
+            <div><dt>Freight and handling</dt><dd>{money(finance.freight)}</dd></div>
             <div><dt>Resource purchases</dt><dd>{money(finance.purchases)}</dd></div>
             <div><dt>Wages</dt><dd>{money(finance.wages)}</dd></div>
             <div><dt>Electricity</dt><dd>{money(finance.electricity)}</dd></div>
@@ -35,18 +36,18 @@ export function FinancePanel({ empire, now, dispatch }: { empire: Economy; now: 
         <section className="panel section-content">
           <h2>Valuation and salvage</h2>
           <dl className="finance-lines">
-            <div><dt>Building and land value</dt><dd>{money(summary.assets)}</dd></div>
-            <div><dt>Inventory at market sell prices</dt><dd>{money(summary.goods)}</dd></div>
+            <div><dt>Buildings, land, and logistics</dt><dd>{money(summary.assets)}</dd></div>
+            <div><dt>Inventory after estimated freight</dt><dd>{money(summary.goods)}</dd></div>
             <div><dt>Recovered by demolition</dt><dd>{money(finance.salvage)}</dd></div>
           </dl>
-          <p>Net worth is cash plus building and land value and inventory, less debt. Construction and salvage are separate from operating profit.</p>
+          <p>Net worth is cash plus resale value of buildings, land and logistics, plus net inventory value, less debt. Construction and salvage are separate from operating profit.</p>
         </section>
       </div>
       <div className="finance-layout policy-layout">
         <BankPanel empire={empire} now={now} dispatch={dispatch} />
         <section className="panel section-content ledger">
           <h2>Transaction history</h2>
-          <p>Latest 120 entries. Operating costs and trades with the same description are grouped by hour.</p>
+          <p>Latest 120 entries. Operating costs, freight, and trades with the same description are grouped by hour.</p>
           {empire.management.ledger.length === 0 && <p>Your transactions will appear here.</p>}
           <ol>
             {[...empire.management.ledger].reverse().map((row, index) => (

@@ -1,15 +1,17 @@
 import { useState } from 'react'
 import type { Economy } from '../domain/economy'
-import { loanFeePercent, loanMax, loanMin, loanRatePercent, loanTerms, outstanding, recoveryCash } from '../domain/management'
+import { loanFeePercent, loanMin, loanTerms, outstanding, recoveryCash } from '../domain/management'
 import type { LoanTerm } from '../domain/management'
-import { distress } from '../simulation/banking'
+import { creditLimit, distress } from '../simulation/banking'
 import { money } from './economyText'
+import { tuning } from '../domain/tuning'
 import type { Dispatch } from './SiteManagement'
 
 export function BankPanel({ empire, now, dispatch }: { empire: Economy; now: number; dispatch: Dispatch }) {
   const [confirming, setConfirming] = useState(false)
   const loan = empire.management.loan
   const warning = distress(empire, now)
+  const credit = creditLimit(empire)
 
   return (
     <section className="panel section-content">
@@ -17,6 +19,7 @@ export function BankPanel({ empire, now, dispatch }: { empire: Economy; now: num
       {loan ? <>
         <dl className="finance-lines">
           <div><dt>Outstanding principal</dt><dd>{money(loan.principal)}</dd></div>
+          <div><dt>Daily interest rate</dt><dd>{loan.rateBps / 100}%</dd></div>
           <div><dt>Interest currently due</dt><dd>{money(loan.interestDue)}</dd></div>
           <div><dt>Overdue principal</dt><dd>{money(loan.duePrincipal)}</dd></div>
           <div><dt>Daily principal installment</dt><dd>{money(Math.min(loan.principal, loan.installment))}</dd></div>
@@ -36,13 +39,13 @@ export function BankPanel({ empire, now, dispatch }: { empire: Economy; now: num
         void dispatch({ kind: 'borrow', amount: Math.round(Number(form.get('amount')) * 100),
           term: Number(form.get('term')) as LoanTerm }, 'Loan deposited.')
       }}>
-        <label>Loan amount ($)<input name="amount" type="number" min={loanMin / 100} max={loanMax / 100} step="1" defaultValue="5000" required /></label>
+        <label>Loan amount ($)<input name="amount" type="number" min={loanMin / 100} max={Math.floor(credit / 100)} step="1" defaultValue="5000" required /></label>
         <label>Repayment term<select name="term" defaultValue={7}>
-          {loanTerms.map(term => <option key={term} value={term}>{term} days</option>)}
+          {loanTerms.map(term => <option key={term} value={term}>{term} days · {tuning.bank.ratesBps[term] / 100}% daily</option>)}
         </select></label>
         <button className="primary" type="submit">Take out loan</button>
       </form>}
-      <p>Loans have a {loanFeePercent}% origination fee. Interest is {loanRatePercent}% of outstanding principal per day. The bank automatically collects the installment and interest when cash is available.</p>
+      <p>Loans have a {loanFeePercent}% origination fee. Available credit is {money(credit)} based on invested assets. Interest depends on the term. The bank automatically collects the installment and interest when cash is available.</p>
       {warning && <div className="recovery-panel">
         <strong>Financial distress</strong>
         <p>{warning}</p>
