@@ -3,7 +3,7 @@ import type { Economy, Inventory } from '../domain/economy'
 import { legacyLandPrices, tuning } from '../domain/tuning'
 import { expansionPlots } from '../domain/empire'
 import {
-  automationMs, capacity, dayMs, emptyBusinessStats, entryKinds, ledgerLimit, loanMax, ownedPlots,
+  automationMs, capacity, completedOpeningOrders, dayMs, emptyBusinessStats, entryKinds, ledgerLimit, loanMax, ownedPlots,
   staffingOptions, wageOptions,
 } from '../domain/management'
 import type { Entry, Loan, Management, Rule, Site } from '../domain/management'
@@ -102,6 +102,19 @@ export function readManagement(
   if (Object.keys(sites).length !== Object.keys(raw.sites).length ||
       Object.keys(buildings).some(id => !owns.some(plot => plot.id === id))) return
 
+  const openingOrders: Management['openingOrders'] = {}
+  if (raw.openingOrders !== undefined) {
+    if (!isRecord(raw.openingOrders)) return
+    for (const resource of resourceIds) {
+      if (!Object.hasOwn(raw.openingOrders, resource)) continue
+      const units = raw.openingOrders[resource]
+      if (!isInteger(units) || units > tuning.openingOrders.units) return
+      openingOrders[resource] = units
+    }
+    if (Object.keys(openingOrders).length !== Object.keys(raw.openingOrders).length ||
+        completedOpeningOrders(openingOrders) > tuning.openingOrders.slots) return
+  }
+
   const rules: Management['rules'] = {}
   const origin: Management['origin'] = {}
   for (const resource of resourceIds) {
@@ -127,5 +140,5 @@ export function readManagement(
   }
   if (Object.keys(rules).length !== Object.keys(raw.rules).length ||
       Object.keys(origin).length !== Object.keys(raw.origin).length) return
-  return { ...counters, ...progression, landInvestments, shipments, allowGrid: raw.allowGrid, sites, rules, loan, ledger, origin }
+  return { ...counters, ...progression, landInvestments, shipments, openingOrders, allowGrid: raw.allowGrid, sites, rules, loan, ledger, origin }
 }

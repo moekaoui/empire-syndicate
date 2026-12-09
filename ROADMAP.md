@@ -6,3 +6,16 @@
 4. Multiplayer: authenticated server-authoritative persistence, private worlds, invite codes, offline settlement and real rankings. Test isolation and concurrent requests.
 5. Alpha: mobile UX, performance, accessibility, balance, security review and private deployment after approval.
 Acceptance: no inert core controls, no fake multiplayer, no negative inventory, no duplicate offline rewards, clear financial feedback. Record test results and remaining issues before each milestone.
+
+## Future industry tiers and capital investment
+
+These are design candidates for later milestones.
+
+| Tier | Industry opportunities | Capital decisions |
+| --- | --- | --- |
+| I · Foundations | The existing extraction, processing, agriculture, and power chains | Choose a viable mix of sites, workforce, power, and freight. |
+| II · Fabrication | Construction materials, packaging, foundries, and machine parts | Pay for tooling, quality control, and capacity contracts. Balance domestic inputs with NPC imports. |
+| III · Systems | Commercial vehicles, industrial electronics, and automated warehouse equipment | Invest in automation, regional depots, or dedicated power. Compare capital payback, reliability, and recurring demand. |
+| IV · Advanced manufacturing | Precision robotics, specialty alloys, and aerospace components | Stage large projects, commit plant capacity to longer contracts, and budget for refurbishment and supply interruptions. |
+
+Tie access to productive prerequisites and investments. Before implementing a tier, test payback and exit costs, estimate the time until choices repeat, and rerun the established progression profiles. Late-game capital design should keep multiple viable paths after the final logistics hub.

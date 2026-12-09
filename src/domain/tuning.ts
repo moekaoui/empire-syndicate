@@ -1,5 +1,6 @@
 /** Provisional economic parameters. Monetary values are integer cents. */
 export const tuning = {
+  openingOrders: { units: 24, slots: 3, award: 150_000 },
   startingCash: 2_500_000,
   cycleMs: 90_000,
   offlineHours: 24,

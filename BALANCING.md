@@ -30,7 +30,7 @@ The previous Milestone 3 fixed-level trial reached $2.38M–$3.26M in 30 days. R
 | Debt-heavy | $28,734 | $221,415 | $826,027 | $2,461,652 | $13,027,150 | $87,662,645 | $199,845,784 | $430,120,732 |
 | Diversified | $130,139 | $741,738 | $3,282,367 | $10,630,566 | $28,728,671 | $96,513,939 | $198,118,735 | $407,038,587 |
 
-### After · Milestone 3.5 engine
+### Milestone 3.5 before opening orders
 
 | Profile | Day 1 | Day 3 | Day 7 | Day 14 | Day 30 | Day 90 | Day 180 | Day 365 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -41,7 +41,7 @@ The previous Milestone 3 fixed-level trial reached $2.38M–$3.26M in 30 days. R
 | Debt-heavy | $19,427 | $32,581 | $61,637 | $121,258 | $369,566 | $1,352,288 | $3,692,798 | $9,136,746 |
 | Diversified | $31,503 | $46,512 | $100,300 | $187,085 | $391,750 | $1,799,009 | $5,636,801 | $13,544,032 |
 
-### Checkpoints against the provisional targets
+### Checkpoints before opening orders
 
 - **Day 1 ($30k–$40k).** The diversified profile reaches $31.5k. Active and optimized openings finish at $26.0k and $27.6k after purchasing sites. The target remains sensitive to the opening purchase sequence.
 - **Days 3 and 7 ($45k–$65k and $60k–$100k).** The three engaged profiles meet day 3. At day 7, active and optimized are in range, and diversified is $300 above it.
@@ -101,3 +101,17 @@ EMPIRE_PROGRESSION_REPORT=/tmp/empire-progression.json npm test -- src/simulatio
 ```
 
 The original comparison ran `simulateProgression(365)` with no logistics driver on a detached checkout at `e59f9ee`. The normal test command exercises the first week. The opt-in year also checks the three engaged profiles against the day-30 tuning band.
+
+## Finalization · Opening orders
+
+The two day-one misses came from the way early investments are valued. The active profile earned $9,192 in cash-basis operating profit and spent $16,400 on capital with $8,200 of resale value. The optimized profile earned $10,669 and spent $18,000 with $9,000 of resale value. It held another $886 of goods. The diversified profile earned $14,336 with a similar $8,750 gap between investment and resale. Its choice of opening chains absorbed more of the capital cost.
+
+An estate can now fill three opening orders. Each awards $1,500 once for shipping 24 units of a distinct product made by that estate. A split shipment counts cumulatively. NPC purchases contribute no qualifying units. The game stores progress and prevents repeat awards after upgrades, demolition, reload, or bankruptcy. The maximum $4,500 is tracked as a separate ledger entry and leaves recurring production, freight, and market parameters intact.
+
+| Profile | Day 1 before → final | Day 30 before → final | Day 365 before → final |
+| --- | ---: | ---: | ---: |
+| Active | $25,992 → $30,492 | $419,401 → $423,901 | $11,068,167 → $11,085,123 |
+| Optimized | $27,555 → $32,055 | $372,334 → $376,129 | $10,701,471 → $10,705,118 |
+| Diversified | $31,503 → $36,003 | $391,750 → $401,072 | $13,544,032 → $13,553,354 |
+
+All three engaged profiles now meet the day-one band. Their net worth moved by at most 2.38% at day 30 and 0.16% at day 365. The casual profile reached $30,726 on day one. Passive and debt-heavy openings reached $26,537 and $23,927. The financing and login differences remain meaningful. Longer-term investment options still thin out after the final hub.

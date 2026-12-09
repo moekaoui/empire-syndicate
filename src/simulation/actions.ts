@@ -140,6 +140,7 @@ function apply(state: Economy, now: number, action: Action): string | undefined 
       reset.name = state.name
       reset.cashCents = recoveryCash
       reset.management.ledger = management.ledger
+      reset.management.openingOrders = management.openingOrders
       reset.management.recoveries = management.recoveries + 1
       entry(reset.management, now, 'recovery', cashChange, 'Estate liquidated · restart funding')
       Object.assign(state, reset)

@@ -2,6 +2,7 @@ import type { Economy, ResourceId } from '../domain/economy'
 import { resourceIds, resources, storedUnits } from '../domain/economy'
 import { capacity, dayMs } from '../domain/management'
 import { entry, takeInventory } from './ledger'
+import { recordOpeningOrder } from './openingOrders'
 import { marketQuote } from './market'
 import { freightQuote, recordFreight, standardFreight } from './freight'
 
@@ -39,7 +40,8 @@ export function trade(
     finance.freight += delivery.fee
     recordFreight(state.management, resource, now, quantity, automatic)
     entry(state.management, now, 'freight', -delivery.fee, `Freight · ${resources[resource].name.toLowerCase()}`)
-    takeInventory(state, resource, quantity, quote)
+    const produced = takeInventory(state, resource, quantity, quote)
+    recordOpeningOrder(state, resource, now, produced)
   }
   entry(state.management, now, 'trade', kind === 'buy' ? -total : total,
     `${automatic ? 'Auto ' : ''}${kind === 'buy' ? 'Bought' : 'Sold'} ${resources[resource].name.toLowerCase()}`)

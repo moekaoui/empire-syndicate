@@ -59,7 +59,7 @@ export interface Rule extends TradeRule {
 
 export const defaultRule: TradeRule = { buyBelow: tuning.automation.defaultBuy, sellAbove: tuning.automation.defaultSell, dailyLimit: tuning.automation.defaultBudget, buyEnabled: false, sellEnabled: false }
 
-export const entryKinds = ['trade', 'freight', 'operations', 'repair', 'capital', 'loan', 'principal', 'interest', 'recovery'] as const
+export const entryKinds = ['trade', 'freight', 'opening-order', 'operations', 'repair', 'capital', 'loan', 'principal', 'interest', 'recovery'] as const
 export type EntryKind = (typeof entryKinds)[number]
 export interface Entry {
   at: number
@@ -70,6 +70,7 @@ export interface Entry {
 
 export interface Management {
   extraPlots: number
+  openingOrders: Partial<Record<ResourceId, number>>
   landInvestments: number[]
   hubLevel: number
   hubInvestment: number
@@ -90,9 +91,13 @@ export interface Management {
   origin: Partial<Record<ResourceId, Partial<Record<PlotId, number>>>>
 }
 
+export function completedOpeningOrders(progress: Management['openingOrders']) {
+  return Object.values(progress).filter(quantity => quantity === tuning.openingOrders.units).length
+}
+
 export function createManagement(now: number): Management {
   return {
-    extraPlots: 0, landInvestments: [], hubLevel: 0, hubInvestment: 0, freightDay: Math.floor(now / dayMs), freightUsed: 0, automaticFreightUsed: 0, shipments: {}, sites: {}, allowGrid: true, cashReserve: tuning.automation.reserve, rules: {},
+    extraPlots: 0, openingOrders: {}, landInvestments: [], hubLevel: 0, hubInvestment: 0, freightDay: Math.floor(now / dayMs), freightUsed: 0, automaticFreightUsed: 0, shipments: {}, sites: {}, allowGrid: true, cashReserve: tuning.automation.reserve, rules: {},
     nextAutomationAt: now + automationMs, loan: null, interestPaid: 0, recoveries: 0, ledger: [], origin: {},
   }
 }

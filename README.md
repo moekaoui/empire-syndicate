@@ -15,7 +15,7 @@ To serve the production build locally, run `npm run build` followed by `npm run 
 
 ## Play
 
-1. Start with $25,000 and five vacant plots. Select a plot on the pannable isometric map or in the accessible plot list. Build one of eight businesses. Logging camps and farms need electricity and cash, with no material inputs.
+1. Start with $25,000 and five vacant plots. Opening orders pay a one-time $1,500 award for each of the first three distinct locally produced goods you ship in batches totaling 24 units. Select a plot on the pannable isometric map or in the accessible plot list. Build one of eight businesses. Logging camps and farms need electricity and cash, with no material inputs.
 2. Open a business's workforce settings to choose staffing, wages, and automatic repair. A standard cycle takes 90 seconds. Low equipment condition reduces output, and work stops below 20% condition.
 3. Buy and sell in Market. The NPC market has unlimited inventory. Quotes update every five minutes, with separate buy and sell prices. Businesses consume warehouse electricity before using NPC grid backup. Power plants convert coal into electricity for other sites or for sale.
 4. Configure automatic buy and sell thresholds per resource. The five-minute scheduler uses available standard freight for surplus sales, then restocks within warehouse space, the configured daily budget, and the empire cash reserve. The spending day follows UTC.
@@ -47,11 +47,11 @@ Save version 4 adds freight usage, logistics investments, and booked constructio
 
 | Check | Result |
 | --- | --- |
-| `npm test` | 99 tests passed, including all original gameplay behaviors, both legacy save formats, and the new economy |
+| `npm test` | 102 tests passed, including all original gameplay behaviors, both legacy save formats, and the new economy |
 | `npm run lint` | Passed |
 | `npm run typecheck` | Passed |
 | `npm run build` | Passed, including PWA assets |
-| Headless Chromium, 390 px | Passed touch map selection, the opening trade and production loop, workforce settings, grid shortages, purchasing power, automated sales, repairs, analytics, freight quotes, and ledger |
+| Headless Chromium, 390 px | Passed touch map selection, the opening orders, trade, and production loop, workforce settings, grid shortages, purchasing power, automated sales, repairs, analytics, freight quotes, and ledger |
 | Headless Chromium, 1440 px | Passed map pan and zoom, v1–v3 save migration, land acquisition and resale, logistics upgrades, overflow freight, loans, bankruptcy recovery, and repeated and offline reloads |
 
 The [balancing report](BALANCING.md) compares the same six portfolios from day 1 through day 365 before and after tuning. Economic parameters live in `src/domain/tuning.ts`.

@@ -22,7 +22,8 @@ export function entry(management: Management, at: number, kind: EntryKind, amoun
 }
 
 export function takeInventory(state: Economy, resource: ResourceId, quantity: number, saleCents = 0) {
-  if (!quantity) return
+  if (!quantity) return 0
+  let produced = 0
   const origins = state.management.origin[resource]
   if (origins) {
     const tracked = Object.values(origins).reduce((sum, value) => sum + value, 0)
@@ -31,6 +32,7 @@ export function takeInventory(state: Economy, resource: ResourceId, quantity: nu
       const sourced = origins[id] ?? 0
       if (remaining <= 0 || sourced === 0) continue
       const used = Math.min(sourced, remaining)
+      produced += used
       const site = state.management.sites[id]
       if (saleCents && site) site.stats.sales += used * saleCents
       remaining -= used
@@ -39,6 +41,7 @@ export function takeInventory(state: Economy, resource: ResourceId, quantity: nu
     }
   }
   state.inventory[resource] -= quantity
+  return produced
 }
 
 export function addOutput(state: Economy, plot: PlotId, resource: ResourceId, quantity: number) {

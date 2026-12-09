@@ -5,6 +5,7 @@ import type { Action } from '../simulation/actions'
 import { marketEpochMs, marketQuote } from '../simulation/market'
 import { money } from './economyText'
 import { capacity } from '../domain/management'
+import { OpeningOrders } from './OpeningOrders'
 import { MarketPolicies } from './MarketPolicies'
 import { freightQuote, standardFreight } from '../simulation/freight'
 
@@ -74,6 +75,7 @@ export function MarketPanel({ empire, now, dispatch }: {
           {delivery.overflow > 0 && ` · ${delivery.overflow} units at overflow rates`}</p>}
       </section>
     </div>
+    <div className="panel onboarding"><OpeningOrders orders={empire.management.openingOrders} /></div>
     <MarketPolicies empire={empire} now={now} resource={resource} dispatch={dispatch} />
     </>
   )

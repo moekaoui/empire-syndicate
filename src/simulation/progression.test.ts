@@ -30,12 +30,28 @@ describe('scheduled progression', () => {
     expect(rows.every(row => Number.isFinite(row.worth) && row.cash >= 0)).toBe(true)
     expect(rows.some(row => row.lostHours > 0)).toBe(true)
     expect(rows.every(row => row.openingCash >= 8000 && row.openingCycles >= 40)).toBe(true)
+    const engagedNames = ['active', 'optimized', 'diversified']
+    const opening = rows.filter(row => row.day === 1 && engagedNames.includes(row.profile))
+    expect(opening).toHaveLength(3)
+    expect(opening.every(row => row.worth >= 30_000 && row.worth <= 40_000)).toBe(true)
     const daySeven = rows.filter(row => row.day === 7)
     expect(daySeven.find(row => row.profile === 'active')?.worth).toBeGreaterThan(60_000)
     expect(daySeven.find(row => row.profile === 'passive')?.worth).toBeLessThan(60_000)
     if (path) {
-      const engaged = rows.filter(row => row.day === 30 && ['active', 'optimized', 'diversified'].includes(row.profile))
-      expect(engaged.every(row => row.worth >= 300_000 && row.worth <= 500_000)).toBe(true)
+      const before = {
+        active: { 30: 419_401, 365: 11_068_167 },
+        optimized: { 30: 372_334, 365: 10_701_471 },
+        diversified: { 30: 391_750, 365: 13_544_032 },
+      }
+      for (const [profile, baseline] of Object.entries(before)) {
+        const month = rows.find(row => row.day === 30 && row.profile === profile)?.worth ?? 0
+        const year = rows.find(row => row.day === 365 && row.profile === profile)?.worth ?? 0
+        expect(month).toBeGreaterThanOrEqual(300_000)
+        expect(month).toBeLessThanOrEqual(500_000)
+        expect(Math.abs(month / baseline[30] - 1)).toBeLessThan(.03)
+        expect(year).toBeGreaterThanOrEqual(10_000_000)
+        expect(Math.abs(year / baseline[365] - 1)).toBeLessThan(.005)
+      }
     }
     if (path) writeFileSync(path, JSON.stringify(rows, null, 2))
   }, 240_000)
