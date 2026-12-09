@@ -1,12 +1,15 @@
 import { isPlotId, normalizeEmpireName, plots } from '../domain/empire'
 import type { Empire } from '../domain/empire'
 import {
-  businessIds, createEconomy, cycleMs, emptyFinance, maxLevel, resourceIds, storageCapacity, storedUnits,
+  businessIds, createEconomy, cycleMs, emptyFinance, maxLevel, resourceIds, storedUnits,
 } from '../domain/economy'
 import type { Building, Economy, Finance, Inventory } from '../domain/economy'
+import { capacity, createManagement, ownedPlots } from '../domain/management'
+import { readManagement } from './readManagement'
+import { isInteger, isRecord, readCounters } from './validation'
 
 export const saveKey = 'empire-syndicate.save'
-export const saveVersion = 2
+export const saveVersion = 3
 
 export type StoragePort = Pick<Storage, 'getItem' | 'setItem'>
 export type SaveStatus = 'new' | 'saved' | 'corrupt' | 'unsupported' | 'unavailable'
@@ -16,30 +19,11 @@ export interface LoadedSave {
   migrated?: true
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function isInteger(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-}
-
 function readEmpire(data: Record<string, unknown>): Empire | undefined {
   if (typeof data.name !== 'string' || !isInteger(data.cashCents) || !isPlotId(data.selectedPlotId)) return
   const name = normalizeEmpireName(data.name)
   if (name === null) return
   return { name, cashCents: data.cashCents, selectedPlotId: data.selectedPlotId }
-}
-
-function readCounters<K extends string>(value: unknown, keys: K[]): Record<K, number> | undefined {
-  if (!isRecord(value)) return
-  const counters = {} as Record<K, number>
-  for (const key of keys) {
-    const amount = value[key]
-    if (!isInteger(amount)) return
-    counters[key] = amount
-  }
-  return counters
 }
 
 function readBuilding(value: unknown, settledAt: number): Building | undefined {
@@ -51,12 +35,12 @@ function readBuilding(value: unknown, settledAt: number): Building | undefined {
   return { business, level: value.level, paused: value.paused, nextCycleAt: value.nextCycleAt }
 }
 
-function readEconomy(data: Record<string, unknown>, empire: Empire): Economy | undefined {
+function readEconomy(data: Record<string, unknown>, empire: Empire, version: number): Economy | undefined {
   const { settledAt } = data
   if (!isInteger(settledAt) || settledAt > 8.64e15 || !isRecord(data.buildings)) return
   const inventory: Inventory | undefined = readCounters(data.inventory, resourceIds)
   const finance: Finance | undefined = readCounters(data.finance, Object.keys(emptyFinance) as (keyof Finance)[])
-  if (!inventory || !finance || storedUnits(inventory) > storageCapacity) return
+  if (!inventory || !finance) return
 
   const buildings: Economy['buildings'] = {}
   for (const { id } of plots) {
@@ -66,7 +50,12 @@ function readEconomy(data: Record<string, unknown>, empire: Empire): Economy | u
     buildings[id] = building
   }
   if (Object.keys(data.buildings).length !== Object.keys(buildings).length) return
-  return { ...empire, settledAt, inventory, finance, buildings }
+  const management = version === 2 ? createManagement(settledAt) : readManagement(data.management, buildings, inventory, settledAt)
+  if (!management || storedUnits(inventory) > capacity(management.extraPlots)) return
+  const owns = ownedPlots(management.extraPlots)
+  if (!owns.some(plot => plot.id === empire.selectedPlotId) ||
+      Object.keys(buildings).some(id => !owns.some(plot => plot.id === id))) return
+  return { ...empire, settledAt, inventory, finance, buildings, management }
 }
 
 export function loadSave(storage: Pick<StoragePort, 'getItem'>, now: number): LoadedSave {
@@ -92,8 +81,9 @@ export function loadSave(storage: Pick<StoragePort, 'getItem'>, now: number): Lo
   if (!base) return fallback('corrupt')
 
   if (envelope.version === 1) return { empire: createEconomy(now, base), status: 'saved', migrated: true }
-  const empire = readEconomy(envelope.empire, base)
-  return empire ? { empire, status: 'saved' } : fallback('corrupt')
+  const empire = readEconomy(envelope.empire, base, envelope.version)
+  if (!empire) return fallback('corrupt')
+  return envelope.version === 2 ? { empire, status: 'saved', migrated: true } : { empire, status: 'saved' }
 }
 
 export function writeSave(storage: Pick<StoragePort, 'setItem'>, empire: Economy): boolean {

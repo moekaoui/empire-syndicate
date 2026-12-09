@@ -1,10 +1,11 @@
 import { lazy, Suspense, useCallback, useState } from 'react'
 import { useEmpire } from '../application/useEmpire'
-import { getBusiness, storageCapacity, storedUnits } from '../domain/economy'
-import { maxEmpireNameLength, plots } from '../domain/empire'
+import { getBusiness, storedUnits } from '../domain/economy'
+import { maxEmpireNameLength } from '../domain/empire'
 import type { PlotId } from '../domain/empire'
 import type { SaveStatus } from '../persistence/localSave'
 import { financialSummary } from '../simulation/actions'
+import { capacity, ownedPlots } from '../domain/management'
 import { BuildPanel } from './BuildPanel'
 import { FinancePanel } from './FinancePanel'
 import { MarketPanel } from './MarketPanel'
@@ -39,6 +40,8 @@ export function App() {
   const [section, setSection] = useState<Section>('Empire')
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
+  const plots = ownedPlots(empire.management.extraPlots)
+  const storageCapacity = capacity(empire.management.extraPlots)
   const selectPlot = useCallback((plot: PlotId) => { void dispatch({ kind: 'select', plot }) }, [dispatch])
 
   function navigate(next: Section) {
@@ -97,6 +100,14 @@ export function App() {
         )}
 
         {section === 'Empire' && <>
+          <details className="panel onboarding">
+            <summary>Getting started</summary>
+            <ol>
+              <li>Build a logging camp or farm. These can produce without material inputs.</li>
+              <li>Open Market to sell output and free warehouse space. Use the electricity stock or leave NPC grid backup enabled.</li>
+              <li>Open your business's workforce controls to tune costs. Set market rules and automatic repairs before extended operation.</li>
+            </ol>
+          </details>
           <dl className="stats empire-stats">
             <div><dt>Cash balance</dt><dd>{money(empire.cashCents)}</dd></div>
             <div><dt>Net worth</dt><dd>{money(financialSummary(empire, now).netWorth)}</dd></div>
@@ -110,7 +121,7 @@ export function App() {
                 <span>Drag to pan</span>
               </div>
               <Suspense fallback={<div className="map"><p className="map-message" role="status">Loading territory map…</p></div>}>
-                <EmpireMap selected={empire.selectedPlotId} buildings={empire.buildings}
+                <EmpireMap selected={empire.selectedPlotId} buildings={empire.buildings} extraPlots={empire.management.extraPlots}
                   onSelect={selectPlot} />
               </Suspense>
               <div className="map-footer"><span className="legend-key" /> Selected plot</div>
@@ -137,7 +148,7 @@ export function App() {
             </section>
           </div>
         </>}
-        {section === 'Finance' && <FinancePanel empire={empire} now={now} />}
+        {section === 'Finance' && <FinancePanel empire={empire} now={now} dispatch={dispatch} />}
         {section === 'Market' && <MarketPanel empire={empire} now={now} dispatch={dispatch} />}
         {section === 'Build' && <BuildPanel empire={empire} dispatch={dispatch} showEmpire={() => navigate('Empire')} />}
         {section === 'Ranks' && (

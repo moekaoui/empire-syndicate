@@ -1,6 +1,6 @@
 # Empire Syndicate
 
-Empire Syndicate is a mobile-first industrial empire game. Milestone 2 delivers the playable single-player economy.
+Empire Syndicate is a mobile-first industrial empire game. Milestone 3 adds advanced management to the single-player economy.
 
 ## Run locally
 
@@ -11,46 +11,51 @@ npm ci
 npm run dev
 ```
 
-To serve the production build locally, run `npm run build` followed by `npm run preview`. The production build includes the installable app manifest and service worker. Visit it online once so the service worker can cache the app.
+To serve the production build locally, run `npm run build` followed by `npm run preview`. Visit the production app online once so its service worker can cache it for offline use.
 
 ## Play
 
-1. Start with $25,000 and five vacant plots. Select a plot on the isometric map or from the keyboard-accessible list.
-2. Build a logging camp, sawmill, iron mine, coal mine, steel mill, farm, food processing plant, or power plant. The selected plot shows its recipe, operating costs, next cycle, and any shortage. Businesses can reach level 10, pause and resume, or be demolished for half of the cash invested in construction and upgrades.
-3. Use the NPC market to buy inputs and sell output. Each resource has a separate buy and sell quote. Quotes move every five minutes independently of player orders. The shared warehouse holds up to 500 units across eight resources.
-4. Check Finance for cash, net worth, sales revenue, expenses, and cash-basis operating profit. Profit subtracts resource purchases and completed-cycle costs from sales. Finance tracks construction and demolition proceeds separately. Net worth includes goods at their NPC sell prices and buildings at salvage value.
+1. Start with $25,000 and five vacant plots. Select a plot on the pannable isometric map or in the accessible plot list. Build one of eight businesses. Logging camps and farms need electricity and cash, with no material inputs.
+2. Open a business's workforce settings to choose staffing, wages, and automatic repair. A standard cycle takes 90 seconds. Low equipment condition reduces output, and work stops below 20% condition.
+3. Buy and sell in Market. The NPC market has unlimited inventory. Quotes update every five minutes, with separate buy and sell prices. Businesses consume warehouse electricity before using NPC grid backup. Power plants convert coal into electricity for other sites or for sale.
+4. Configure automatic buy and sell thresholds per resource. The five-minute scheduler sells surplus first, then restocks within warehouse space, the configured daily budget, and the empire cash reserve. The spending day follows UTC.
+5. Buy the next expansion in Build. Each new plot increases warehouse capacity by 100 units. Expand with cash or borrow in Finance, which also shows the repayment schedule, debt, and transaction history. If a distressed estate cannot fund recovery from available assets, bankruptcy can restart it with five plots and $8,000.
 
-### Production and balance
+## Simulation rules
 
-- Each active business attempts a cycle every 30 seconds. A completed cycle consumes inputs and charges wages, a grid electricity fee, and maintenance in integer cents. A blocked cycle consumes no inputs and charges no operating costs. Level increases scale throughput and cost. Upgrades and resuming start a fresh cycle timer.
-- Businesses that share a due time settle in plot-list order. Processors can use output from earlier plots. Every action settles due work first, so later purchases cannot supply an elapsed cycle.
-- The market midpoint moves within 6% of its base value. Buy and sell quotes sit 6% above and below the midpoint with outward cent rounding. The starting businesses have different capital requirements and input chains. Tests sample a full price day to check that standalone producers and processors can earn comparable per-cycle margins before capital payback.
-- A return after a long absence settles at most the latest 24 hours. Production still stops at the warehouse, cash, and input limits. A successful local save commits stock, cash, and cycle cursors in one write. Repeated settlement at the same timestamp gives no extra output.
+- Amounts are integer cents. The market midpoint ranges within 6% of its listed base. Quotes apply a 6% spread above and below that midpoint, with outward rounding.
+- Cycles consume inputs, power, wages, and maintenance only when they can produce. Automatic repairs run before a funded cycle. One-time manual repairs restore full condition. Site analytics value output at the bid and inputs at replacement cost. Tracked warehouse output contributes revenue to its producing site when sold.
+- Net worth is cash, inventory at bid, land and building resale value, less principal and accrued interest. Operating profit deducts resource purchases and operating costs from sales, with capital and banking tracked separately.
+- Loans have a 2% origination fee and 1% daily simple interest on outstanding principal. Daily repayments attempt to collect interest and principal from available cash. Missed amounts remain due. Bankruptcy clears debt, businesses, stock, land and trade policies, retaining the empire name and latest financial history.
+- Debt, automation and production settle chronologically. The bank runs first when events tie, followed by market rules and then plot order. Actions settle due work before applying new settings or orders. A single catch-up processes the latest 24 hours of scheduled events. Old cycles and old due events outside that window are skipped. Cash, stock, ledger and clocks commit in the same local save.
+- The history retains 120 entries. Operating costs by site and trades with the same description are combined within each hour. Analytics retain current-site lifetime totals independently of the recent history.
 
-### Saves and module boundaries
-
-Version 2 saves store buildings, inventory, financial totals, and production timestamps under the existing browser storage key. Version 1 saves retain the empire name, cash, and selected plot. Migration starts the economy at the time of the upgrade. Malformed and unsupported saves stay intact and open a temporary session. Origin-scoped Web Locks serialize settlement and actions across tabs on browsers that provide them.
+## Architecture and saves
 
 | Location | Responsibility |
 | --- | --- |
-| `src/domain` | Plots, resource and business catalog, initial state, and integer cost rules |
-| `src/simulation` | Deterministic production, market quotes, transactions, and finance calculations |
-| `src/application` | Timestamp and session coordination, browser locking, and state updates |
-| `src/persistence` | Save validation, version migration, and localStorage serialization |
-| `src/map` | Isometric terrain, building art, selection, and PixiJS camera |
-| `src/ui` | Management screens, navigation, and responsive styling |
+| `src/domain` | Catalog, estate state, terrain ownership, and policy bounds |
+| `src/simulation` | Pure timestamp settlement, transaction commands, power, workforce, banking, analytics, and ledger |
+| `src/application` | Session coordination, browser clock, and save locking |
+| `src/persistence` | Save validation and migration |
+| `src/map` | Isometric terrain, building art, pointers and camera |
+| `src/ui` | Responsive management screens |
+
+Save version 3 adds advanced settings, analytics, debt and ownership. Version 2 retains cash, stock, plot selection, construction and the next scheduled cycle. Version 1 also migrates with its name, balance and selected plot. New fields begin with standard staffing, full equipment condition and NPC backup enabled. Unknown or malformed saves remain untouched. On supported browsers, Web Locks coordinate saves across tabs.
 
 ## Verification
 
 | Check | Result |
 | --- | --- |
-| `npm test` | 63 Vitest tests passed, including all eight recipes, market transactions, affordability, operating costs, storage, elapsed production, and migration |
-| `npm run lint` | Passed ESLint |
-| `npm run typecheck` | Passed TypeScript |
-| `npm run build` | Built the production bundle and PWA assets |
-| Chromium, 390 px | Passed touch selection, construction, input shortages, buying, timed production, selling, finance, pause, upgrades, reload, and demolition |
-| Chromium, 1440 px | Passed map pan, zoom and building selection, v1 migration, 24-hour cap after a simulated 48-hour absence, two-tab settlement, reload without duplicate production, and offline app reload |
+| `npm test` | 86 tests passed, including all original gameplay behaviors, both legacy save formats, and the new economy |
+| `npm run lint` | Passed |
+| `npm run typecheck` | Passed |
+| `npm run build` | Passed, including PWA assets |
+| Headless Chromium, 390 px | Passed touch map selection, the opening trade and production loop, workforce settings, grid shortages, purchasing power, automated sales, repairs, analytics, and ledger |
+| Headless Chromium, 1440 px | Passed map pan and zoom, v1 and v2 save migration, land acquisition, internal power, loans, bankruptcy recovery, and repeated and offline reloads |
 
-## Remaining work
+The [balancing report](BALANCING.md) records the 24-hour, 7-day, and 30-day runs, their tuning changes and remaining risks.
 
-Advanced staffing and utility management, land expansion, loans, bankruptcy recovery, and a detailed transaction ledger are Milestone 3 work. Multiplayer, server-authoritative time and saves, and rankings are later milestones. Tuning remains provisional and has not been playtested across long sessions. Saves are specific to the browser profile and origin. On browsers without Web Locks, use a single active tab. Physical-device installation and cross-browser gameplay remain unverified.
+## Known limitations
+
+Timing and storage use the local browser. On browsers without Web Locks, use one active tab. Site sales attribution treats untracked inventory as sold first, followed by output from producers in plot order. Analytics estimates use current market assumptions for payback, which excludes future repair costs and does not guarantee profit. Save data stays in the browser profile and origin. Multiplayer, physical-device PWA installation and broad cross-browser verification are future work.

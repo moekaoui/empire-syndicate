@@ -1,39 +1,19 @@
-import { plots } from '../domain/empire'
-import type { PlotId } from '../domain/empire'
-import {
-  cycleMs, getBusiness, offlineCapMs, operatingCosts, resourceIds, storageCapacity,
-  storedUnits, totalOperatingCost,
-} from '../domain/economy'
+import { createEconomy, cycleMs, offlineCapMs } from '../domain/economy'
 import type { Building, Economy } from '../domain/economy'
-import { marketQuote } from './market'
+import type { PlotId } from '../domain/empire'
+import { automationMs, createSite, dayMs, ownedPlots } from '../domain/management'
+import { loanDue } from './banking'
+import { inspectSite, operateSite } from './site'
+import { runAutomation } from './trading'
 
-export type ProductionStatus =
-  | { kind: 'paused' }
-  | { kind: 'inputs'; missing: { resource: typeof resourceIds[number]; quantity: number }[] }
-  | { kind: 'storage'; spaceNeeded: number }
-  | { kind: 'cash'; centsNeeded: number }
-  | { kind: 'ready' }
-
-export function productionStatus(state: Economy, building: Building): ProductionStatus {
-  if (building.paused) return { kind: 'paused' }
-  const { inputs, output } = getBusiness(building.business)
-  const missing = resourceIds.flatMap(resource => {
-    const quantity = (inputs[resource] ?? 0) * building.level - state.inventory[resource]
-    return quantity > 0 ? [{ resource, quantity }] : []
-  })
-  if (missing.length) return { kind: 'inputs', missing }
-  const spaceNeeded = storedUnits(state.inventory) + (output.quantity - storedUnits(inputs)) * building.level - storageCapacity
-  if (spaceNeeded > 0) return { kind: 'storage', spaceNeeded }
-  const centsNeeded = totalOperatingCost(operatingCosts(building.business, building.level)) - state.cashCents
-  if (centsNeeded > 0) return { kind: 'cash', centsNeeded }
-  return { kind: 'ready' }
+export function productionStatus(state: Economy, building: Building, now = state.settledAt) {
+  const plot = ownedPlots(state.management.extraPlots).find(({ id }) => state.buildings[id] === building)
+  const site = (plot && state.management.sites[plot.id]) || createSite()
+  return inspectSite(state, building, site, now).status
 }
 
 export function projectedMargin(building: Building, now: number) {
-  const { inputs, output } = getBusiness(building.business)
-  const inputCost = resourceIds.reduce((sum, id) => sum + (inputs[id] ?? 0) * marketQuote(id, now).buy, 0)
-  return (marketQuote(output.resource, now).sell * output.quantity - inputCost) * building.level -
-    totalOperatingCost(operatingCosts(building.business, building.level))
+  return inspectSite(createEconomy(now), building, createSite(), now).margin
 }
 
 export interface Settlement {
@@ -43,64 +23,71 @@ export interface Settlement {
   capped: boolean
 }
 
+function nextAfter(time: number, interval: number, cutoff: number) {
+  return time > cutoff ? time : time + (Math.floor((cutoff - time) / interval) + 1) * interval
+}
+
+export function hasAutomation(state: Economy) {
+  return Object.values(state.management.rules).some(rule => rule.buyEnabled || rule.sellEnabled)
+}
+
 export function settle(state: Economy, now: number): Settlement {
   const result: Settlement = { state, produced: 0, skipped: 0, capped: false }
   if (now <= state.settledAt) return result
 
   const cutoff = now - offlineCapMs
   result.capped = state.settledAt < cutoff
-  // Copy lazily so polls between cycles leave the saved state untouched.
+  const plots = ownedPlots(state.management.extraPlots)
+  const automatic = hasAutomation(state)
   function edit() {
     if (result.state === state) {
-      result.state = { ...state, settledAt: now, buildings: { ...state.buildings },
-        inventory: { ...state.inventory }, finance: { ...state.finance } }
+      result.state = structuredClone(state)
+      result.state.settledAt = now
     }
     return result.state
   }
 
   if (result.capped) {
-    edit()
+    const updated = edit()
     for (const { id } of plots) {
-      const building = state.buildings[id]
-      if (building && !building.paused && building.nextCycleAt <= cutoff) {
-        const skipped = Math.floor((cutoff - building.nextCycleAt) / cycleMs) + 1
-        edit().buildings[id] = { ...building, nextCycleAt: building.nextCycleAt + skipped * cycleMs }
-      }
+      const building = updated.buildings[id]
+      if (building && !building.paused) building.nextCycleAt = nextAfter(building.nextCycleAt, cycleMs, cutoff)
     }
+    const management = updated.management
+    if (automatic) management.nextAutomationAt = nextAfter(management.nextAutomationAt, automationMs, cutoff)
+    if (management.loan) management.loan.nextDueAt = nextAfter(management.loan.nextDueAt, dayMs, cutoff)
   }
 
   for (;;) {
-    let next: { id: PlotId; building: Building } | undefined
-    // Plot order decides ties when two businesses compete for shared resources.
+    const current = result.state
+    const loanTime = current.management.loan?.nextDueAt ?? Infinity
+    const tradeTime = automatic ? current.management.nextAutomationAt : Infinity
+    let at = Math.min(loanTime, tradeTime)
+    let plot: PlotId | undefined
+    // Debt, auto-trade, then plots break ties in that order.
     for (const { id } of plots) {
-      const building = result.state.buildings[id]
-      if (building && !building.paused && building.nextCycleAt <= now &&
-          (!next || building.nextCycleAt < next.building.nextCycleAt)) {
-        next = { id, building }
+      const building = current.buildings[id]
+      if (building && !building.paused && building.nextCycleAt < at) {
+        at = building.nextCycleAt
+        plot = id
       }
     }
-    if (!next) return result
+    if (at > now) return result
 
-    const { id, building } = next
     const updated = edit()
-    updated.buildings[id] = { ...building, nextCycleAt: building.nextCycleAt + cycleMs }
-    const costs = operatingCosts(building.business, building.level)
-    const { finance } = updated
-    if (productionStatus(updated, building).kind !== 'ready' ||
-        !Number.isSafeInteger(finance.wages + costs.wages) ||
-        !Number.isSafeInteger(finance.electricity + costs.electricity) ||
-        !Number.isSafeInteger(finance.maintenance + costs.maintenance)) {
-      result.skipped++
+    if (!plot) {
+      if (at === loanTime) loanDue(updated, at)
+      else {
+        runAutomation(updated, at)
+        updated.management.nextAutomationAt += automationMs
+      }
       continue
     }
 
-    const { inputs, output } = getBusiness(building.business)
-    for (const resource of resourceIds) updated.inventory[resource] -= (inputs[resource] ?? 0) * building.level
-    updated.inventory[output.resource] += output.quantity * building.level
-    updated.cashCents -= totalOperatingCost(costs)
-    finance.wages += costs.wages
-    finance.electricity += costs.electricity
-    finance.maintenance += costs.maintenance
-    result.produced++
+    const building = updated.buildings[plot]
+    if (!building) continue
+    building.nextCycleAt += cycleMs
+    if (operateSite(updated, plot, building, at)) result.produced++
+    else result.skipped++
   }
 }

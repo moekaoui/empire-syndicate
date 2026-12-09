@@ -1,10 +1,21 @@
-export const plots = [
+export const starterPlots = [
   { id: 'north-yard', name: 'North Yard', column: 1, row: 0 },
   { id: 'iron-crossing', name: 'Iron Crossing', column: 0, row: 1 },
   { id: 'central-works', name: 'Central Works', column: 1, row: 1 },
   { id: 'east-terminal', name: 'East Terminal', column: 2, row: 1 },
   { id: 'south-basin', name: 'South Basin', column: 1, row: 2 },
 ] as const
+
+export const expansionPlots = [
+  { id: 'pine-ridge', name: 'Pine Ridge', column: 2, row: 0, price: 650_000 },
+  { id: 'west-landing', name: 'West Landing', column: 0, row: 2, price: 3_000_000 },
+  { id: 'river-terminal', name: 'River Terminal', column: 2, row: 2, price: 7_500_000 },
+  { id: 'highland', name: 'Highland', column: 3, row: 0, price: 16_000_000 },
+  { id: 'rail-junction', name: 'Rail Junction', column: 3, row: 1, price: 32_000_000 },
+  { id: 'outer-basin', name: 'Outer Basin', column: 3, row: 2, price: 60_000_000 },
+] as const
+
+export const plots = [...starterPlots, ...expansionPlots] as const
 
 export type PlotId = (typeof plots)[number]['id']
 export const maxEmpireNameLength = 40

@@ -1,5 +1,5 @@
 import { Container, Graphics, Text } from 'pixi.js'
-import { plots } from '../domain/empire'
+import { plots, starterPlots } from '../domain/empire'
 import type { PlotId } from '../domain/empire'
 import type { Buildings } from '../domain/economy'
 import { drawBuilding } from './buildingArt'
@@ -68,15 +68,27 @@ export function createTerrain() {
     marker.position.set(x, y)
     markers.addChild(outline)
     labels.addChild(marker)
-    return { plot, x, y, outline, marker }
-  })
+    return { plot, x, y, outline, marker, index }
+  }).sort((a, b) => a.y - b.y)
 
+  let unlocked = starterPlots.length as number
   let visibleBuildings: Buildings = {}
 
-  function update(id: PlotId, buildings: Buildings) {
+  function update(id: PlotId, buildings: Buildings, extraPlots: number) {
+    unlocked = starterPlots.length + extraPlots
     visibleBuildings = buildings
     structures.clear()
-    for (const { plot, x, y, outline, marker } of outlines) {
+    for (const { plot, x, y, outline, marker, index } of outlines) {
+      outline.visible = index <= unlocked
+      marker.visible = index <= unlocked
+      if (index > unlocked) continue
+      if (index === unlocked) {
+        diamond(outline.clear(), x, y, 4).fill(0x2b3835).stroke({ color: 0x708277, width: 1 })
+        marker.text = '+'
+        marker.style.fill = 0xa6b4b9
+        continue
+      }
+      marker.text = String(index + 1).padStart(2, '0')
       const selected = plot.id === id
       diamond(outline.clear(), x, y, 4)
         .fill(selected ? 0x526648 : 0x3b5848)
@@ -91,9 +103,9 @@ export function createTerrain() {
   const frontFirst = [...outlines].reverse()
 
   function pick(x: number, y: number) {
-    return frontFirst.find(({ plot, x: centerX, y: centerY }) =>
+    return frontFirst.find(({ plot, x: centerX, y: centerY, index }) => index < unlocked && (
       (visibleBuildings[plot.id] && Math.abs(x - centerX) < 22 && y >= centerY - 42 && y <= centerY + 9) ||
-      Math.abs(x - centerX) / (tileWidth / 2) + Math.abs(y - centerY) / (tileHeight / 2) <= 1,
+      Math.abs(x - centerX) / (tileWidth / 2) + Math.abs(y - centerY) / (tileHeight / 2) <= 1),
     )?.plot.id
   }
 
