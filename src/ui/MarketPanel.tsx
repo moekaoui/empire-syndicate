@@ -1,9 +1,11 @@
 import { useState } from 'react'
-import { resourceIds, resources, storageCapacity, storedUnits } from '../domain/economy'
+import { resourceIds, resources, storedUnits } from '../domain/economy'
 import type { Economy, ResourceId } from '../domain/economy'
 import type { Action } from '../simulation/actions'
 import { marketEpochMs, marketQuote } from '../simulation/market'
 import { money } from './economyText'
+import { capacity } from '../domain/management'
+import { MarketPolicies } from './MarketPolicies'
 
 export function MarketPanel({ empire, now, dispatch }: {
   empire: Economy
@@ -12,6 +14,7 @@ export function MarketPanel({ empire, now, dispatch }: {
 }) {
   const [resource, setResource] = useState<ResourceId>('logs')
   const [units, setUnits] = useState('6')
+  const storageCapacity = capacity(empire.management.extraPlots)
   const quantity = Number(units)
   const validQuantity = Number.isSafeInteger(quantity) && quantity > 0 && quantity <= storageCapacity
   const used = storedUnits(empire.inventory)
@@ -26,6 +29,7 @@ export function MarketPanel({ empire, now, dispatch }: {
   }
 
   return (
+    <>
     <div className="market-layout">
       <section className="panel section-content" aria-labelledby="warehouse-title">
         <h2 id="warehouse-title">Prices and inventory</h2>
@@ -63,5 +67,7 @@ export function MarketPanel({ empire, now, dispatch }: {
         <p>Can buy {maxBuy} units · Can sell {maxSell} units</p>
       </section>
     </div>
+    <MarketPolicies empire={empire} now={now} resource={resource} dispatch={dispatch} />
+    </>
   )
 }

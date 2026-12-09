@@ -7,24 +7,25 @@ import { createTerrain } from './terrain'
 interface Props {
   selected: PlotId
   buildings: Buildings
+  extraPlots: number
   onSelect: (id: PlotId) => void
 }
 
-export function EmpireMap({ selected, buildings, onSelect }: Props) {
+export function EmpireMap({ selected, buildings, extraPlots, onSelect }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const scene = useRef<ReturnType<typeof createTerrain> | null>(null)
   const renderer = useRef<Application | null>(null)
-  const latest = useRef({ selected, buildings, onSelect })
+  const latest = useRef({ selected, buildings, extraPlots, onSelect })
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [view, setView] = useState({ x: 0, y: 0, zoom: 1 })
   const gesture = useRef<{ id: number; x: number; y: number; viewX: number; viewY: number; moved: boolean } | null>(null)
   const viewport = useRef({ width: 0, height: 0 })
 
   useEffect(() => {
-    latest.current = { selected, buildings, onSelect }
-    scene.current?.update(selected, buildings)
+    latest.current = { selected, buildings, extraPlots, onSelect }
+    scene.current?.update(selected, buildings, extraPlots)
     renderer.current?.render()
-  }, [selected, buildings, onSelect])
+  }, [selected, buildings, extraPlots, onSelect])
 
   useEffect(() => {
     const element = host.current
@@ -45,7 +46,7 @@ export function EmpireMap({ selected, buildings, onSelect }: Props) {
         }
         const terrain = createTerrain()
         scene.current = terrain
-        terrain.update(latest.current.selected, latest.current.buildings)
+        terrain.update(latest.current.selected, latest.current.buildings, latest.current.extraPlots)
         app.stage.addChild(terrain.world)
         app.canvas.setAttribute('aria-hidden', 'true')
         element.appendChild(app.canvas)

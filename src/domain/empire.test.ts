@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { createEmpire, isPlotId, normalizeEmpireName, plots } from './empire'
+import { createEmpire, isPlotId, normalizeEmpireName, starterPlots } from './empire'
 
 describe('empire defaults', () => {
   it('starts with five unique plots and $25,000 in integer cents', () => {
     const empire = createEmpire()
-    expect(plots).toHaveLength(5)
-    expect(new Set(plots.map(plot => plot.id)).size).toBe(5)
+    expect(starterPlots).toHaveLength(5)
+    expect(new Set(starterPlots.map(plot => plot.id)).size).toBe(5)
     expect(isPlotId(empire.selectedPlotId)).toBe(true)
     expect(empire.cashCents).toBe(2_500_000)
   })

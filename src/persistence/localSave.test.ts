@@ -62,13 +62,57 @@ describe('versioned local save', () => {
     { buildings: { 'central-works': { business: 'logging', paused: false, level: 1, nextCycleAt: now } } },
     { finance: { ...createEconomy(now).finance, wages: .5 } },
     { settledAt: -1 },
-  ])('rejects invalid version 2 state (%j)', fields => {
+  ])('rejects invalid current state (%j)', fields => {
     const storage = memoryStorage(JSON.stringify({ version: saveVersion, empire: { ...createEconomy(now), ...fields } }))
     expect(loadSave(storage, now).status).toBe('corrupt')
   })
 
+  it('migrates version 2 buildings, inventory, financials and the original next cycle', () => {
+    const built = transact(createEconomy(now), now, { kind: 'construct', plot: 'central-works', business: 'farm' }).state
+    const legacy = {
+      name: built.name, cashCents: built.cashCents, selectedPlotId: built.selectedPlotId,
+      buildings: built.buildings, finance: built.finance, inventory: { ...built.inventory, grain: 14 },
+      settledAt: now,
+    }
+    const storage = memoryStorage(JSON.stringify({ version: 2, empire: legacy }))
+    const loaded = loadSave(storage, now + 5000)
+    expect(loaded).toMatchObject({ migrated: true, status: 'saved', empire: legacy })
+    expect(loaded.empire.management).toMatchObject({ extraPlots: 0, allowGrid: true, loan: null, ledger: [] })
+    const settled = transact(loaded.empire, now + cycleMs)
+    expect(settled.state.inventory.grain).toBe(22)
+    expect(writeSave(storage, settled.state)).toBe(true)
+    expect(loadSave(storage, now + cycleMs).empire).toEqual(settled.state)
+  })
+
+  it('round-trips an expanded estate with production provenance, policies and debt', () => {
+    let state = createEconomy(now)
+    state = transact(state, now, { kind: 'land', plot: 'pine-ridge' }).state
+    state = transact(state, now, { kind: 'construct', plot: 'pine-ridge', business: 'logging' }).state
+    state = transact(state, now, { kind: 'borrow', amount: 300_000, term: 3 }).state
+    state = transact(state, now, { kind: 'rule', resource: 'logs', rule: {
+      buyEnabled: false, sellEnabled: true, sellAbove: 10, buyBelow: 0, dailyLimit: 0,
+    } }).state
+    state = transact(state, now + cycleMs).state
+    const storage = memoryStorage()
+    expect(writeSave(storage, state)).toBe(true)
+    expect(loadSave(storage, now + cycleMs)).toEqual({ status: 'saved', empire: state })
+  })
+
+  it.each([
+    { extraPlots: 7 },
+    { loan: { principal: -1 } },
+    { ledger: [{ at: -1, kind: 'trade', amount: 0, description: 'bad time' }] },
+    { origin: { grain: { 'north-yard': 3 } } },
+    { rules: { grain: { buyEnabled: true, sellEnabled: true, buyBelow: 20, sellAbove: 10,
+      dailyLimit: 500, day: 0, spent: 0 } } },
+  ])('rejects an invalid management snapshot (%j)', fields => {
+    const empire = createEconomy(now)
+    const raw = JSON.stringify({ version: saveVersion, empire: { ...empire, management: { ...empire.management, ...fields } } })
+    expect(loadSave(memoryStorage(raw), now).status).toBe('corrupt')
+  })
+
   it('recognizes unsupported formats and handles unavailable storage', () => {
-    const storage = memoryStorage('{"version":3,"payload":"future data"}')
+    const storage = memoryStorage('{"version":4,"payload":"future data"}')
     expect(loadSave(storage, now).status).toBe('unsupported')
     storage.setItem.mockImplementation(() => { throw new Error('Quota exhausted') })
     expect(writeSave(storage, createEconomy(now))).toBe(false)

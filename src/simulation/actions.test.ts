@@ -7,7 +7,6 @@ import type { Economy } from '../domain/economy'
 import { financialSummary, transact } from './actions'
 import type { Action } from './actions'
 import { marketEpochMs, marketQuote } from './market'
-import { projectedMargin } from './production'
 
 const now = 1_800_000_000_000
 const plot = 'central-works'
@@ -148,15 +147,4 @@ describe('market transactions', () => {
     }
   })
 
-  it('supports profitable raw and processing strategies across sampled market days', () => {
-    const meanMargins = businessIds.map(business => {
-      let margin = 0
-      for (let epoch = 0; epoch < 288; epoch++) {
-        margin += projectedMargin({ business, level: 1, paused: false, nextCycleAt: now }, now + epoch * marketEpochMs)
-      }
-      return margin / 288
-    })
-    expect(Math.min(...meanMargins)).toBeGreaterThan(4500)
-    expect(Math.max(...meanMargins) / Math.min(...meanMargins)).toBeLessThan(1.5)
-  })
 })

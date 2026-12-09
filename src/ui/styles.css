@@ -175,3 +175,27 @@ h2 { font-size: 1rem; }
 @media (min-width: 1000px) {
   .business-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+.onboarding { padding: 10px 14px; margin-bottom: 14px; }
+.onboarding summary, .management-details summary { cursor: pointer; color: var(--green); padding: 8px 0; font-weight: 650; font-size: .9rem; }
+.onboarding ol { margin: 5px 0 10px; padding-left: 20px; color: var(--muted); font-size: .86rem; }
+.onboarding li + li { margin-top: 5px; }
+.management-details { padding: 2px 0 7px; border-top: 1px solid var(--border); }
+.management-details p { margin: 7px 0; }
+.management-form { width: 100%; display: grid; gap: 8px; }
+.management-form label { display: grid; gap: 4px; font-size: .83rem; }
+.management-form .check-label { display: flex; align-items: flex-start; gap: 8px; padding: 6px 0; }
+.management-form input[type="checkbox"] { align-self: center; width: 19px; height: 19px; }
+.management-form input, .management-form select { min-width: 0; min-height: 44px; }
+.management-form select { border: 1px solid var(--border); border-radius: 7px; background: #111b24; color: inherit; padding: 7px; font: inherit; }
+.policy-layout { display: grid; gap: 12px; margin-top: 12px; }
+.policy-layout .section-content { align-content: start; }
+.recovery-panel { display: grid; gap: 8px; width: 100%; padding: 12px; border: 1px solid #8c534c; border-radius: 8px; }
+.ledger ol { width: 100%; max-height: 480px; overflow: auto; list-style: none; padding: 0 5px 0 0; margin: 0; }
+.ledger li { padding: 8px 0; display: flex; justify-content: space-between; gap: 7px; border-bottom: 1px solid var(--border); font-size: .82rem; }
+.ledger small { display: block; color: var(--muted); }
+.ledger strong { white-space: nowrap; }
+
+@media (min-width: 690px) {
+  .policy-layout { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}

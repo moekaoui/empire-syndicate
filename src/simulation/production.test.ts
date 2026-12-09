@@ -5,6 +5,8 @@ import {
 import type { BusinessId, Economy } from '../domain/economy'
 import { transact } from './actions'
 import { productionStatus, settle } from './production'
+import { createSite } from '../domain/management'
+import { productionPlan } from './site'
 
 const now = 1_800_000_000_000
 const plot = 'north-yard'
@@ -25,8 +27,11 @@ describe('production and operating costs', () => {
     for (const id of resourceIds) {
       expect(next.inventory[id]).toBe(id === definition.output.resource ? definition.output.quantity : 0)
     }
-    expect(next.cashCents).toBe(supplied.cashCents - totalOperatingCost(definition.operating))
-    expect(next.finance).toMatchObject(definition.operating)
+    const building = supplied.buildings[plot]
+    if (!building) throw new Error('Missing building')
+    const { costs } = productionPlan(supplied, building, createSite(), now + cycleMs)
+    expect(next.cashCents).toBe(supplied.cashCents - totalOperatingCost(costs))
+    expect(next.finance).toMatchObject(costs)
     expect(supplied.inventory).toEqual(inventory)
     expect(settle(next, now + cycleMs).state).toBe(next)
   })
