@@ -1,7 +1,15 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useCallback, useState } from 'react'
 import { useEmpire } from '../application/useEmpire'
+import { getBusiness, storageCapacity, storedUnits } from '../domain/economy'
 import { maxEmpireNameLength, plots } from '../domain/empire'
+import type { PlotId } from '../domain/empire'
 import type { SaveStatus } from '../persistence/localSave'
+import { financialSummary } from '../simulation/actions'
+import { BuildPanel } from './BuildPanel'
+import { FinancePanel } from './FinancePanel'
+import { MarketPanel } from './MarketPanel'
+import { PlotDetails } from './PlotDetails'
+import { money } from './economyText'
 
 const EmpireMap = lazy(async () => {
   const { EmpireMap } = await import('../map/EmpireMap')
@@ -18,8 +26,6 @@ const sections = [
 
 type Section = (typeof sections)[number]['name']
 
-const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 })
-
 const saveLabels: Record<SaveStatus, string> = {
   new: 'New local empire',
   saved: 'Saved on this device',
@@ -29,13 +35,16 @@ const saveLabels: Record<SaveStatus, string> = {
 }
 
 export function App() {
-  const { empire, status, rename, selectPlot } = useEmpire()
+  const { empire, status, now, dispatch, feedback, offline, dismissOffline } = useEmpire()
   const [section, setSection] = useState<Section>('Empire')
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
-  const [nameError, setNameError] = useState(false)
-  const selected = plots.find(plot => plot.id === empire.selectedPlotId)
-  const balance = money.format(empire.cashCents / 100)
+  const selectPlot = useCallback((plot: PlotId) => { void dispatch({ kind: 'select', plot }) }, [dispatch])
+
+  function navigate(next: Section) {
+    setSection(next)
+    window.scrollTo(0, 0)
+  }
 
   return (
     <>
@@ -47,7 +56,7 @@ export function App() {
       <nav className="navigation" aria-label="Game sections">
         {sections.map(item => (
           <button key={item.name} type="button" aria-current={section === item.name ? 'page' : undefined}
-            onClick={() => setSection(item.name)}>
+            onClick={() => navigate(item.name)}>
             <span aria-hidden="true">{item.icon}</span>{item.name}
           </button>
         ))}
@@ -61,32 +70,37 @@ export function App() {
           </div>
           {section === 'Empire' && !editing && <button className="outline" type="button" onClick={() => {
             setDraft(empire.name)
-            setNameError(false)
             setEditing(true)
           }}>Rename empire</button>}
         </div>
         {section === 'Empire' && editing && (
           <form className="rename" onSubmit={event => {
             event.preventDefault()
-            const valid = rename(draft)
-            setNameError(!valid)
-            if (valid) setEditing(false)
+            void dispatch({ kind: 'rename', name: draft }, 'Empire renamed.').then(ok => { if (ok) setEditing(false) })
           }}>
             <label htmlFor="empire-name">Empire name</label>
             <div className="rename-row">
               <input id="empire-name" value={draft} onChange={event => setDraft(event.target.value)}
-                maxLength={maxEmpireNameLength} required aria-invalid={nameError} />
+                maxLength={maxEmpireNameLength} required />
               <button className="primary" type="submit">Save</button>
               <button className="outline" type="button" onClick={() => setEditing(false)}>Cancel</button>
             </div>
-            {nameError && <p role="alert">Enter a name with at least one non-space character.</p>}
           </form>
         )}
 
+        {offline && (
+          <div className="offline-notice panel">
+            <p><strong>Offline production</strong> · {offline.produced} completed and {offline.skipped} blocked cycles.
+              {offline.capped && ' Production was limited to the latest 24 hours.'}</p>
+            <button className="outline" type="button" onClick={dismissOffline}>Dismiss</button>
+          </div>
+        )}
+
         {section === 'Empire' && <>
-          <dl className="stats">
-            <div><dt>Cash balance</dt><dd>{balance}</dd></div>
-            <div><dt>Territory</dt><dd>{plots.length} <small>plots</small></dd></div>
+          <dl className="stats empire-stats">
+            <div><dt>Cash balance</dt><dd>{money(empire.cashCents)}</dd></div>
+            <div><dt>Net worth</dt><dd>{money(financialSummary(empire, now).netWorth)}</dd></div>
+            <div><dt>Warehouse</dt><dd>{storedUnits(empire.inventory)} <small>/ {storageCapacity} units</small></dd></div>
           </dl>
 
           <div className="dashboard">
@@ -96,53 +110,36 @@ export function App() {
                 <span>Drag to pan</span>
               </div>
               <Suspense fallback={<div className="map"><p className="map-message" role="status">Loading territory map…</p></div>}>
-                <EmpireMap selected={empire.selectedPlotId} onSelect={selectPlot} />
+                <EmpireMap selected={empire.selectedPlotId} buildings={empire.buildings}
+                  onSelect={selectPlot} />
               </Suspense>
               <div className="map-footer"><span className="legend-key" /> Selected plot</div>
             </section>
             <section className="panel plots-panel" aria-labelledby="plots-title">
               <div className="panel-head"><h2 id="plots-title">Your plots</h2><span>{plots.length} total</span></div>
               <ul className="plot-list">
-                {plots.map((plot, index) => (
-                  <li key={plot.id}>
-                    <button type="button" aria-pressed={plot.id === empire.selectedPlotId}
-                      onClick={() => selectPlot(plot.id)}>
-                      <span className="plot-number">{String(index + 1).padStart(2, '0')}</span>
-                      {plot.name}
-                      <span className="plot-arrow" aria-hidden="true">›</span>
-                    </button>
-                  </li>
-                ))}
+                {plots.map((plot, index) => {
+                  const building = empire.buildings[plot.id]
+                  return (
+                    <li key={plot.id}>
+                      <button type="button" aria-pressed={plot.id === empire.selectedPlotId}
+                        onClick={() => selectPlot(plot.id)}>
+                        <span className="plot-number">{String(index + 1).padStart(2, '0')}</span>
+                        <span>{plot.name}<small>{building ? getBusiness(building.business).name : 'Vacant'}</small></span>
+                        <span className="plot-arrow" aria-hidden="true">›</span>
+                      </button>
+                    </li>
+                  )
+                })}
               </ul>
-              <div className="plot-detail" aria-live="polite">
-                <span className="eyebrow">SELECTED PLOT</span>
-                <strong>{selected?.name}</strong>
-                <span>Vacant land</span>
-              </div>
+              <PlotDetails key={empire.selectedPlotId} empire={empire} now={now} dispatch={dispatch}
+                showBuild={() => navigate('Build')} showMarket={() => navigate('Market')} />
             </section>
           </div>
         </>}
-        {section === 'Finance' && (
-          <section className="panel section-content">
-            <h2>Local balance</h2>
-            <p className="balance">{balance}</p>
-            <p>Loans and the transaction ledger are planned for the management milestone.</p>
-          </section>
-        )}
-        {section === 'Market' && (
-          <section className="panel section-content">
-            <h2>NPC market</h2>
-            <p>Resource trading opens in the playable economy milestone.</p>
-          </section>
-        )}
-        {section === 'Build' && (
-          <section className="panel section-content">
-            <h2>Construction</h2>
-            <p>Selected site <strong>{selected?.name}</strong></p>
-            <p>Construction opens in the playable economy milestone.</p>
-            <button className="outline" type="button" onClick={() => setSection('Empire')}>Choose a plot</button>
-          </section>
-        )}
+        {section === 'Finance' && <FinancePanel empire={empire} now={now} />}
+        {section === 'Market' && <MarketPanel empire={empire} now={now} dispatch={dispatch} />}
+        {section === 'Build' && <BuildPanel empire={empire} dispatch={dispatch} showEmpire={() => navigate('Empire')} />}
         {section === 'Ranks' && (
           <section className="panel section-content">
             <h2>World rankings</h2>
@@ -152,6 +149,9 @@ export function App() {
         <footer role="status" className={status === 'saved' ? 'save-status saved' : 'save-status'}>
           <span aria-hidden="true">●</span> {saveLabels[status]}
         </footer>
+        {feedback && <p role={feedback.error ? 'alert' : 'status'} className={feedback.error ? 'feedback cost-note' : 'feedback'}>
+          {feedback.text}
+        </p>}
       </main>
     </>
   )

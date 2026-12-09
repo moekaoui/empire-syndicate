@@ -1,28 +1,30 @@
 import { useEffect, useRef, useState } from 'react'
 import { Application } from 'pixi.js'
+import type { Buildings } from '../domain/economy'
 import type { PlotId } from '../domain/empire'
 import { createTerrain } from './terrain'
 
 interface Props {
   selected: PlotId
+  buildings: Buildings
   onSelect: (id: PlotId) => void
 }
 
-export function EmpireMap({ selected, onSelect }: Props) {
+export function EmpireMap({ selected, buildings, onSelect }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const scene = useRef<ReturnType<typeof createTerrain> | null>(null)
   const renderer = useRef<Application | null>(null)
-  const latest = useRef({ selected, onSelect })
+  const latest = useRef({ selected, buildings, onSelect })
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [view, setView] = useState({ x: 0, y: 0, zoom: 1 })
   const gesture = useRef<{ id: number; x: number; y: number; viewX: number; viewY: number; moved: boolean } | null>(null)
   const viewport = useRef({ width: 0, height: 0 })
 
   useEffect(() => {
-    latest.current = { selected, onSelect }
-    scene.current?.select(selected)
+    latest.current = { selected, buildings, onSelect }
+    scene.current?.update(selected, buildings)
     renderer.current?.render()
-  }, [selected, onSelect])
+  }, [selected, buildings, onSelect])
 
   useEffect(() => {
     const element = host.current
@@ -43,7 +45,7 @@ export function EmpireMap({ selected, onSelect }: Props) {
         }
         const terrain = createTerrain()
         scene.current = terrain
-        terrain.select(latest.current.selected)
+        terrain.update(latest.current.selected, latest.current.buildings)
         app.stage.addChild(terrain.world)
         app.canvas.setAttribute('aria-hidden', 'true')
         element.appendChild(app.canvas)

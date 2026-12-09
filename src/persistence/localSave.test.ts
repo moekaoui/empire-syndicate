@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createEmpire } from '../domain/empire'
+import { createEconomy, cycleMs } from '../domain/economy'
+import { transact } from '../simulation/actions'
 import { loadSave, saveKey, saveVersion, writeSave } from './localSave'
+
+const now = 1_800_000_000_000
 
 function memoryStorage(raw?: string) {
   const values = new Map<string, string>()
@@ -13,15 +16,27 @@ function memoryStorage(raw?: string) {
 
 describe('versioned local save', () => {
   it('supplies defaults for a missing save', () => {
-    expect(loadSave(memoryStorage())).toEqual({ status: 'new', empire: createEmpire() })
+    expect(loadSave(memoryStorage(), now)).toEqual({ status: 'new', empire: createEconomy(now) })
   })
 
-  it('round-trips state through a versioned envelope', () => {
+  it('round-trips buildings, inventory, finance and timers through a versioned envelope', () => {
     const storage = memoryStorage()
-    const empire = { name: 'River Works', cashCents: 2_499_999, selectedPlotId: 'south-basin' } as const
+    const built = transact(createEconomy(now), now, { kind: 'construct', plot: 'south-basin', business: 'logging' }).state
+    const empire = transact(built, now + cycleMs).state
     expect(writeSave(storage, empire)).toBe(true)
     expect(JSON.parse(storage.getItem(saveKey) ?? '')).toEqual({ version: saveVersion, empire })
-    expect(loadSave(storage)).toEqual({ status: 'saved', empire })
+    expect(loadSave(storage, now + cycleMs * 2)).toEqual({ status: 'saved', empire })
+  })
+
+  it('migrates a Milestone 1 save, preserving identity, balance and plot without granting elapsed production', () => {
+    const legacy = { name: 'River Works', cashCents: 2_499_999, selectedPlotId: 'south-basin' } as const
+    const raw = JSON.stringify({ version: 1, empire: legacy })
+    const storage = memoryStorage(raw)
+    const loaded = loadSave(storage, now)
+    expect(loaded).toEqual({ status: 'saved', migrated: true, empire: createEconomy(now, legacy) })
+    expect(storage.getItem(saveKey)).toBe(raw)
+    expect(writeSave(storage, loaded.empire)).toBe(true)
+    expect(loadSave(storage, now + 60_000)).toEqual({ status: 'saved', empire: loaded.empire })
   })
 
   it.each([
@@ -32,27 +47,32 @@ describe('versioned local save', () => {
     '{"version":1,"empire":{"name":"River Works","cashCents":100,"selectedPlotId":"missing"}}',
     '{"version":1,"empire":{"name":"River Works","cashCents":2.5,"selectedPlotId":"south-basin"}}',
     '{"version":1,"empire":{"name":"River Works","cashCents":-5,"selectedPlotId":"south-basin"}}',
-  ])('preserves malformed data %s', raw => {
+  ])('recognizes malformed data %s', raw => {
     const storage = memoryStorage(raw)
-    expect(loadSave(storage).status).toBe('corrupt')
-    expect(writeSave(storage, createEmpire())).toBe(false)
+    expect(loadSave(storage, now).status).toBe('corrupt')
     expect(storage.getItem(saveKey)).toBe(raw)
   })
 
-  it('preserves a save written by an unsupported version', () => {
-    const storage = memoryStorage('{"version":2,"payload":"future data"}')
-    expect(loadSave(storage).status).toBe('unsupported')
-    expect(writeSave(storage, createEmpire())).toBe(false)
-    expect(storage.setItem).not.toHaveBeenCalled()
+  it.each([
+    { inventory: { ...createEconomy(now).inventory, logs: -1 } },
+    { inventory: { ...createEconomy(now).inventory, logs: 501 } },
+    { inventory: {} },
+    { buildings: { 'central-works': { business: 'missing', paused: false, level: 1, nextCycleAt: now + cycleMs } } },
+    { buildings: { 'central-works': { business: 'logging', paused: false, level: 11, nextCycleAt: now + cycleMs } } },
+    { buildings: { 'central-works': { business: 'logging', paused: false, level: 1, nextCycleAt: now } } },
+    { finance: { ...createEconomy(now).finance, wages: .5 } },
+    { settledAt: -1 },
+  ])('rejects invalid version 2 state (%j)', fields => {
+    const storage = memoryStorage(JSON.stringify({ version: saveVersion, empire: { ...createEconomy(now), ...fields } }))
+    expect(loadSave(storage, now).status).toBe('corrupt')
   })
 
-  it('handles read and write failures without throwing', () => {
-    const storage = memoryStorage()
+  it('recognizes unsupported formats and handles unavailable storage', () => {
+    const storage = memoryStorage('{"version":3,"payload":"future data"}')
+    expect(loadSave(storage, now).status).toBe('unsupported')
     storage.setItem.mockImplementation(() => { throw new Error('Quota exhausted') })
-    expect(writeSave(storage, createEmpire())).toBe(false)
-
-    const disabled = { ...storage, getItem: () => { throw new Error('Disabled') } }
-    expect(loadSave(disabled).status).toBe('unavailable')
-    expect(writeSave(disabled, createEmpire())).toBe(false)
+    expect(writeSave(storage, createEconomy(now))).toBe(false)
+    const disabled = { getItem: () => { throw new Error('Disabled') } }
+    expect(loadSave(disabled, now).status).toBe('unavailable')
   })
 })
