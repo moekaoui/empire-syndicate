@@ -16,8 +16,8 @@ export type Action =
   | { kind: 'upgrade'; plot: PlotId }
   | { kind: 'pause'; plot: PlotId; paused: boolean }
   | { kind: 'demolish'; plot: PlotId }
-  | { kind: 'buy'; resource: ResourceId; quantity: number }
-  | { kind: 'sell'; resource: ResourceId; quantity: number }
+  | { kind: 'buy'; resource: ResourceId; quantity: number; limit?: number }
+  | { kind: 'sell'; resource: ResourceId; quantity: number; limit?: number }
 
 interface ActionResult {
   state: Economy
@@ -49,6 +49,9 @@ function apply(state: Economy, now: number, action: Action): ActionResult {
     if (!resourceIds.includes(resource)) return reject('Unknown resource.')
     const onHand = state.inventory[resource]
     const quote = marketQuote(resource, now)
+    if (action.limit !== undefined && (kind === 'buy' ? quote.buy > action.limit : quote.sell < action.limit)) {
+      return reject('The market price changed. Review the updated quote and try again.')
+    }
     if (kind === 'buy') {
       if (quantity > storageCapacity - storedUnits(state.inventory)) return reject('There is insufficient warehouse space.')
       return record('purchases', quote.buy * quantity, -1, { inventory: { ...state.inventory, [resource]: onHand + quantity } })

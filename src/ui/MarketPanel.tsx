@@ -21,7 +21,7 @@ export function MarketPanel({ empire, now, dispatch }: {
   const untilUpdate = Math.ceil((marketEpochMs - now % marketEpochMs) / 1000)
 
   function trade(kind: 'buy' | 'sell') {
-    return dispatch({ kind, resource, quantity },
+    return dispatch({ kind, resource, quantity, limit: quote[kind] },
       `${kind === 'buy' ? 'Bought' : 'Sold'} ${quantity} units of ${resources[resource].name.toLowerCase()}.`)
   }
 

@@ -44,7 +44,7 @@ Version 2 saves store buildings, inventory, financial totals, and production tim
 
 | Check | Result |
 | --- | --- |
-| `npm test` | 62 Vitest tests passed, including all eight recipes, market transactions, affordability, operating costs, storage, elapsed production, and migration |
+| `npm test` | 63 Vitest tests passed, including all eight recipes, market transactions, affordability, operating costs, storage, elapsed production, and migration |
 | `npm run lint` | Passed ESLint |
 | `npm run typecheck` | Passed TypeScript |
 | `npm run build` | Built the production bundle and PWA assets |

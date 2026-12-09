@@ -107,6 +107,19 @@ describe('market transactions', () => {
     expect(transact(state, now, { kind: 'buy', resource: 'coal', quantity: storageCapacity + 1 }).error).toMatch(/space/)
   })
 
+  it('rejects a trade when its execution price is worse than the displayed quote', () => {
+    const state = apply(createEconomy(now), { kind: 'buy', resource: 'logs', quantity: 2 })
+    const quote = marketQuote('logs', now)
+    for (const order of [
+      { kind: 'buy', limit: quote.buy - 1 },
+      { kind: 'sell', limit: quote.sell + 1 },
+    ] as const) {
+      const result = transact(state, now, { ...order, resource: 'logs', quantity: 1 })
+      expect(result.error).toMatch(/price changed/)
+      expect(result.state).toBe(state)
+    }
+  })
+
   it('keeps NPC stock unlimited and prices unaffected by transactions', () => {
     let state = createEconomy(now)
     const quote = marketQuote('logs', now)
