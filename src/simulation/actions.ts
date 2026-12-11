@@ -9,9 +9,9 @@ import {
   automationMs, capacity, createSite, dayMs, hub, landValue, outstanding, ownedPlots, recoveryCash,
   staffingOptions, wageOptions,
 } from '../domain/management'
-import type { LoanTerm, Staffing, TradeRule, WageRate } from '../domain/management'
+import type { Entry, LoanTerm, Staffing, TradeRule, WageRate } from '../domain/management'
 import { distress, openLoan, payLoan } from './banking'
-import { entry } from './ledger'
+import { entry, inheritJournal, journalEntries } from './ledger'
 import { inventoryLiquidation } from './freight'
 import { tuning } from '../domain/tuning'
 import { hasAutomation, settle } from './production'
@@ -139,6 +139,8 @@ function apply(state: Economy, now: number, action: Action): string | undefined 
       const cashChange = recoveryCash - state.cashCents
       reset.name = state.name
       reset.cashCents = recoveryCash
+      inheritJournal(management, reset.management)
+      if (management.marketSeed !== undefined) reset.management.marketSeed = management.marketSeed
       reset.management.ledger = management.ledger
       reset.management.openingOrders = management.openingOrders
       reset.management.recoveries = management.recoveries + 1
@@ -211,12 +213,15 @@ function apply(state: Economy, now: number, action: Action): string | undefined 
   }
 }
 
-export function transact(state: Economy, now: number, action?: Action): Settlement & ActionResult {
-  const settlement = settle(state, now)
+export function transact(state: Economy, now: number, action?: Action, journal?: Entry[], calendarDebt = false): Settlement & ActionResult {
+  const settlement = settle(state, now, journal, calendarDebt)
   if (!action || (action.kind === 'select' && settlement.state.selectedPlotId === action.plot)) return settlement
   const draft = structuredClone(settlement.state)
   draft.settledAt = Math.max(now, draft.settledAt)
+  const actionEntries = journal ? [] as Entry[] : undefined
+  journalEntries(draft.management, actionEntries)
   const error = apply(draft, draft.settledAt, action)
+  if (!error && actionEntries) journal?.push(...actionEntries)
   return error ? { ...settlement, error } : { ...settlement, state: draft }
 }
 

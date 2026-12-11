@@ -20,7 +20,7 @@ export function MarketPanel({ empire, now, dispatch }: {
   const quantity = Number(units)
   const validQuantity = Number.isSafeInteger(quantity) && quantity > 0 && quantity <= storageCapacity
   const used = storedUnits(empire.inventory)
-  const quote = marketQuote(resource, now)
+  const quote = marketQuote(resource, now, empire.management.marketSeed)
   const maxBuy = Math.min(storageCapacity - used, Math.floor(empire.cashCents / quote.buy))
   const maxSell = empire.inventory[resource]
   const delivery = freightQuote(empire.management, resource, now, validQuantity ? quantity : 0)
@@ -42,7 +42,7 @@ export function MarketPanel({ empire, now, dispatch }: {
         <table className="market-table">
           <thead><tr><th scope="col">Resource</th><th scope="col">Owned</th><th scope="col">Buy</th><th scope="col">Sell</th></tr></thead>
           <tbody>{resourceIds.map(id => {
-            const prices = marketQuote(id, now)
+            const prices = marketQuote(id, now, empire.management.marketSeed)
             return <tr key={id} className={resource === id ? 'market-selected' : undefined}>
               <th scope="row"><button type="button" aria-pressed={resource === id}
                 onClick={() => setResource(id)}>{resources[id].name}</button></th>

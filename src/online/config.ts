@@ -17,12 +17,18 @@ function isPublicKey(key: string): boolean {
 
 export function readOnlineConfig(endpoint?: string, publicKey?: string): OnlineConfig | null {
   if (!endpoint || !publicKey || !isPublicKey(publicKey.trim())) return null
+  const url = readServiceOrigin(endpoint)
+  return url ? { url, key: publicKey.trim() } : null
+}
+
+export function readServiceOrigin(endpoint?: string): string | null {
+  if (!endpoint) return null
   try {
     const url = new URL(endpoint)
     const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
     if ((url.protocol !== 'https:' && !(loopback && url.protocol === 'http:')) ||
         url.username || url.password || url.search || url.hash || url.pathname !== '/') return null
-    return { url: url.origin, key: publicKey.trim() }
+    return url.origin
   } catch {
     return null
   }

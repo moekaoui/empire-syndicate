@@ -8,27 +8,33 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && npm run build:server",
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
     "online:start": "supabase start -x studio,imgproxy,realtime,storage-api,edge-runtime,logflare,vector,postgres-meta,supavisor",
-    "test:online": "node --test scripts/test-online.mjs"
+    "test:online": "node --test scripts/test-online.mjs",
+    "build:server": "esbuild src/server/main.ts --bundle --platform=node --packages=external --format=esm --outfile=dist-server/main.mjs",
+    "online:economy": "node dist-server/main.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
+    "pg": "^8.23.1",
     "pixi.js": "^8.23.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
     "@types/node": "^22.20.7",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.2.0",
+    "esbuild": "^0.28.2",
     "eslint": "^9.39.5",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.0",

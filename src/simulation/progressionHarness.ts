@@ -24,6 +24,7 @@ const profiles = {
 
 type Profile = typeof profiles[keyof typeof profiles]
 export interface ProgressionDriver {
+  worldSeed?: number
   normalSale?: (state: Economy, id: ResourceId, at: number) => number
   infrastructure?: (state: Economy, at: number, reserve: number) => Economy
   credit?: (state: Economy) => number
@@ -72,6 +73,7 @@ export function simulateProgression(lastDay: number, driver: ProgressionDriver =
   const results = []
   for (const [name, profile] of Object.entries(profiles)) {
     let state = createEconomy(start)
+    if (driver.worldSeed !== undefined) state.management.marketSeed = driver.worldSeed
     let previous = start
     let placed = 0
     let skipped = 0
@@ -85,7 +87,7 @@ export function simulateProgression(lastDay: number, driver: ProgressionDriver =
     function action(at: number, order: Action) { state = transact(state, at, order).state }
 
     function visit(at: number, initial = false) {
-      const result = transact(state, at)
+      const result = transact(state, at, undefined, undefined, driver.worldSeed !== undefined)
       state = result.state
       placed += result.produced
       skipped += result.skipped

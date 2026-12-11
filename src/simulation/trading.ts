@@ -12,7 +12,7 @@ export function trade(
 ): string | undefined {
   if (!Number.isSafeInteger(quantity) || quantity <= 0) return 'Enter a positive whole number of units.'
   if (!resourceIds.includes(resource)) return 'Unknown resource.'
-  const quote = marketQuote(resource, now)[kind]
+  const quote = marketQuote(resource, now, state.management.marketSeed)[kind]
   if (limit !== undefined && (kind === 'buy' ? quote > limit : quote < limit)) {
     return 'The market price changed. Review the updated quote and try again.'
   }
@@ -61,7 +61,7 @@ export function runAutomation(state: Economy, now: number) {
     const rule = management.rules[resource]
     if (!rule?.buyEnabled) continue
     if (rule.day !== day) { rule.day = day; rule.spent = 0 }
-    const price = marketQuote(resource, now).buy
+    const price = marketQuote(resource, now, management.marketSeed).buy
     const quantity = Math.min(
       rule.buyBelow - state.inventory[resource],
       capacity(management.extraPlots, management.hubLevel) - storedUnits(state.inventory),

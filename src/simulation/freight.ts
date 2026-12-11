@@ -21,7 +21,7 @@ export function standardFreight(management: Management, resource: ResourceId, no
 }
 
 export function freightQuote(management: Management, resource: ResourceId, now: number, quantity: number) {
-  const unitPrice = marketQuote(resource, now).sell
+  const unitPrice = marketQuote(resource, now, management.marketSeed).sell
   const { remaining } = standardFreight(management, resource, now)
   const standard = Math.min(remaining, quantity)
   const overflow = quantity - standard

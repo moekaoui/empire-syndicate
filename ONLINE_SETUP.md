@@ -1,10 +1,10 @@
-# Milestone 4A online setup
+# Online setup
 
-The game has two independent modes. **Local game** runs browser-local single-player at `/`. **Online mode** at `/?mode=online` uses Supabase Auth and PostgreSQL. Each competitive estate starts at $25,000 and five plots through a server transaction. The lobby has read-only balances and plots. Competitive commands and rankings are separate milestones.
+Local game at `/` keeps its versioned save on the device. Online mode at `/?mode=online` uses Supabase Auth, PostgreSQL and the economy API. Each world starts each member with $25,000 and five plots. World economies settle on the server when players connect and send commands.
 
-## Start Supabase locally
+## Run the local services
 
-Use the Node.js versions in [README.md](README.md), a running local Docker daemon, and disk space for the Supabase images. The project's CLI uses `supabase/config.jsonc`.
+Use a supported Node.js version from [README.md](README.md), a running Docker daemon and space for the Supabase images.
 
 ```sh
 npm ci
@@ -13,39 +13,53 @@ npx supabase status
 cp .env.example .env.local
 ```
 
-Put the **API URL** and **Publishable key** from the local status into `.env.local` as `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. A legacy public `anon` key also works. The typical local API URL is `http://127.0.0.1:54321`. The Vite build rejects privileged browser keys, unknown Supabase browser variables, and incomplete configuration. Use the example as the set of allowed browser variables.
+Copy the local **API URL** and **Publishable key** into `.env.local` as `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. A legacy public `anon` key also works. The API normally listens at `http://127.0.0.1:54321`. Apply pending migrations on an already-running local stack with `npx supabase migration up --local`. A local reset erases data.
+
+Use the local administrative **DB URL** from status with `psql` to provision a dedicated login. Run the following from its interactive console. Generate a unique password and enter it at the prompt.
+
+```sql
+CREATE ROLE empire_economy_login LOGIN;
+GRANT competitive_engine TO empire_economy_login;
+\password empire_economy_login
+```
+
+Put the corresponding connection string in `.env.local` as `COMPETITIVE_DATABASE_URL`. The usual local URL has the form `postgresql://empire_economy_login:PASSWORD@127.0.0.1:54322/postgres`. URL-encode special characters in the password. Use this dedicated login for the service and keep the file private. The backend uses the same local public Auth configuration by default. It also accepts `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` on the server. The economy API has no service-role key requirement.
+
+Use matching values for `COMPETITIVE_WEB_ORIGIN` and the origin in the browser. Accessing the frontend as `localhost` and as `127.0.0.1` produces distinct origins. The defaults in `.env.example` use `127.0.0.1`.
+
+```sh
+npm run build
+npm run online:economy
+```
+
+In a second terminal, run:
 
 ```sh
 npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
 
-Open `http://127.0.0.1:5173/?mode=online`. Create an account and open the confirmation link from the local email inbox at `http://127.0.0.1:54324` using the same browser profile. After confirmation, save a player display name. Create a world and copy its invitation, or join using a code from a host. Each code lasts seven days. Regeneration immediately retires the previous code. The host counts toward the selected capacity.
+Open `http://127.0.0.1:5173/?mode=online`. Create an account, then open the confirmation link from `http://127.0.0.1:54324` in the same browser profile. Save a player name, create or join a world, and select **Open competitive estate**. An invitation lasts seven days. Regeneration retires its previous code. The host counts toward world capacity.
 
-The CLI applies versioned migrations under [supabase/migrations](supabase/migrations). To regenerate the frontend contract after a migration, run `npx supabase gen types typescript --schema public` and write the verified output to `src/online/database.types.ts`. If a running local stack needs new migrations, use `npx supabase migration up --local`. For a disposable database only, `npx supabase db reset` rebuilds it and deletes its current local data.
+The Vite production bundle reads its public configuration at build time. To use `npm run preview` for online play, set `COMPETITIVE_WEB_ORIGIN` to that preview server's exact origin and restart the API, then use the same origin in the browser. For local developer testing the dev server already matches the default.
 
 ## Validate
 
 ```sh
 npm test
-npm run test:online
+COMPETITIVE_TEST_URL=http://127.0.0.1:54336 npm run test:online
 npm run lint
 npm run typecheck
 npm run build
 ```
 
-The online suite uses the local CLI status, the local inbox, Docker's local PostgreSQL console for temporary SQL fixtures, and real public-key SDK clients. It creates and confirms 22 unique local accounts, tests simultaneous joins, and cleans up the database rows created by that run. Leave the test inbox and PostgreSQL container running. Repeated tests share local Auth limits. Wait for those limits to clear if the test service reports throttling.
+The online suite uses real test accounts in the local Auth service and reads confirmation mail from the local inbox. It uses Docker's PostgreSQL console for temporary fixtures and cleans up its own test accounts and world data. With `COMPETITIVE_TEST_URL`, it also checks concurrent API actions, durable receipts and accounting. Without that variable it runs the lobby suite.
 
-A smaller local Supabase-compatible stack can use the same suite. Supply `SUPABASE_TEST_URL` and `SUPABASE_TEST_INBOX_URL` as loopback URLs, `SUPABASE_TEST_PUBLIC_KEY` as the local publishable or anon key, and `SUPABASE_TEST_DB_CONTAINER` as the Docker name of the disposable PostgreSQL instance. The suite rejects non-loopback endpoints. See [VERIFICATION_4A.md](VERIFICATION_4A.md) for the tested setup.
+For a lean local stack, set `SUPABASE_TEST_URL` and `SUPABASE_TEST_INBOX_URL` to its loopback endpoints, `SUPABASE_TEST_PUBLIC_KEY` to its local public key, and `SUPABASE_TEST_DB_CONTAINER` to its disposable PostgreSQL Docker container. The test suite rejects non-loopback endpoints. See [VERIFICATION_4B.md](VERIFICATION_4B.md) for the local components and coverage.
 
-## When an approved hosted project is available
+The CLI applies versioned migrations from [supabase/migrations](supabase/migrations). After a public schema change, regenerate and verify `src/online/database.types.ts` using `npx supabase gen types typescript --schema public` against the migrated local stack. Leave `competitive_private` outside the PostgREST exposed schema list.
 
-1. Select the authorized Supabase project. Sign in with the CLI, then run `npx supabase link --project-ref YOUR_PROJECT_REF`. Confirm the selected project before any database write.
-2. Review `npx supabase db push --dry-run`. With approval for that database, apply the migrations using `npx supabase db push`.
-3. In Supabase Auth settings, enable email/password signup and email confirmation, keep anonymous sign-ins disabled, and allow the exact app origin and its `/?mode=online` callback. Configure an approved email provider before inviting real players. Use production rate limits for hosted Auth.
-4. Set only the project URL and browser publishable key in the frontend environment. Keep `competitive_private` outside the API's exposed schemas. Keep administrative credentials on the approved server side.
+## Competitive API
 
-Online play on a hosted frontend requires that approved project, a browser-reachable API, and its matching public key. Local single-player runs with both Supabase variables empty.
+`POST /v1/economy` takes an authenticated Supabase bearer token and a JSON object with `worldId`, `requestId` and `action`. IDs are UUIDs. An action contains only the relevant intent fields. `action: null` requests the current authoritative snapshot and settles anything due. An action that reaches the simulation returns the authoritative state and any domain error. HTTP 409 indicates that the same request ID was already used for a different action. Retry an ambiguous network failure with the same request ID and action.
 
-## Boundaries
-
-The lobby supports account creation, sign-in, sign-out on this device, profiles, world creation, invitations, and separate starter estates. Account deletion, password recovery, world departure, kicking, and ownership transfer are outside this release. The local testing inbox accepts fixture mail only. The online UI has no save import or economy-command endpoint.
+The service listens on loopback and allows the configured frontend origin. The browser uses only a public key and transmits intent. A hosted environment will need separately approved Auth, database, TLS and API routing. Account deletion, password recovery, world departure and ownership transfer are outside this release.

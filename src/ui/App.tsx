@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useState } from 'react'
+import type { ReactNode } from 'react'
 import { useEmpire } from '../application/useEmpire'
 import { getBusiness, storedUnits } from '../domain/economy'
 import { maxEmpireNameLength } from '../domain/empire'
@@ -37,7 +38,17 @@ const saveLabels: Record<SaveStatus, string> = {
 }
 
 export function App() {
-  const { empire, status, now, dispatch, feedback, offline, dismissOffline } = useEmpire()
+  return <Game model={useEmpire()} />
+}
+
+type GameModel = Pick<ReturnType<typeof useEmpire>,
+  'empire' | 'status' | 'now' | 'dispatch' | 'feedback' | 'offline' | 'dismissOffline'>
+
+export function Game({ model, competitive }: {
+  model: GameModel
+  competitive?: { netWorth: number; online: boolean; notice: ReactNode }
+}) {
+  const { empire, status, now, dispatch, feedback, offline, dismissOffline } = model
   const [section, setSection] = useState<Section>('Empire')
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
@@ -54,8 +65,8 @@ export function App() {
     <>
       <header className="topbar">
         <div className="brand"><span className="brand-icon" aria-hidden="true">▥</span> Empire <strong>Syndicate</strong></div>
-        <div className="mode-switch"><span className="local"><span aria-hidden="true" /> Local game</span>
-          <a className="mode-link" href="/?mode=online">Online mode</a></div>
+        <div className="mode-switch"><span className="local"><span aria-hidden="true" /> {competitive ? 'Competitive' : 'Local game'}</span>
+          <a className="mode-link" href="/?mode=online">{competitive ? 'World lobby' : 'Online mode'}</a></div>
       </header>
 
       <nav className="navigation" aria-label="Game sections">
@@ -68,6 +79,7 @@ export function App() {
       </nav>
 
       <main>
+        {competitive?.notice}
         <div className="page-heading">
           <div>
             <p className="eyebrow">OPERATIONS / {section.toUpperCase()}</p>
@@ -113,7 +125,7 @@ export function App() {
           </details>
           <dl className="stats empire-stats">
             <div><dt>Cash balance</dt><dd>{money(empire.cashCents)}</dd></div>
-            <div><dt>Net worth</dt><dd>{money(financialSummary(empire, now).netWorth)}</dd></div>
+            <div><dt>Net worth</dt><dd>{money(competitive?.netWorth ?? financialSummary(empire, now).netWorth)}</dd></div>
             <div><dt>Warehouse</dt><dd>{storedUnits(empire.inventory)} <small>/ {storageCapacity} units</small></dd></div>
           </dl>
 
@@ -157,11 +169,11 @@ export function App() {
         {section === 'Ranks' && (
           <section className="panel section-content">
             <h2>World rankings</h2>
-            <p>Rankings will be available in private multiplayer worlds.</p>
+            <p>{competitive ? 'Competitive rankings arrive in a future milestone.' : 'Rankings will be available in private multiplayer worlds.'}</p>
           </section>
         )}
-        <footer role="status" className={status === 'saved' ? 'save-status saved' : 'save-status'}>
-          <span aria-hidden="true">●</span> {saveLabels[status]}
+        <footer role="status" className={(competitive ? competitive.online : status === 'saved') ? 'save-status saved' : 'save-status'}>
+          <span aria-hidden="true">●</span> {competitive ? (competitive.online ? 'Authoritative server snapshot' : 'Disconnected · last confirmed snapshot') : saveLabels[status]}
         </footer>
         {feedback && <p role={feedback.error ? 'alert' : 'status'} className={feedback.error ? 'feedback cost-note' : 'feedback'}>
           {feedback.text}

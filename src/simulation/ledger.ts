@@ -1,9 +1,21 @@
 import { ledgerLimit, ownedPlots } from '../domain/management'
-import type { EntryKind, Management } from '../domain/management'
+import type { Entry, EntryKind, Management } from '../domain/management'
 import type { Economy, ResourceId } from '../domain/economy'
 import type { PlotId } from '../domain/empire'
 
+// Attach an optional full journal to the transient clone, outside the save shape.
+const journals = new WeakMap<Management, Entry[]>()
+
+export function journalEntries(management: Management, entries?: Entry[]) {
+  if (entries) journals.set(management, entries)
+}
+
+export function inheritJournal(source: Management, target: Management) {
+  journalEntries(target, journals.get(source))
+}
+
 export function entry(management: Management, at: number, kind: EntryKind, amount: number, description: string) {
+  journals.get(management)?.push({ at, kind, amount, description })
   const history = management.ledger
   if (kind === 'operations' || kind === 'trade' || kind === 'freight') {
     const hour = Math.floor(at / 3_600_000)

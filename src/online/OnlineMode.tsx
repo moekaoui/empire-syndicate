@@ -1,8 +1,11 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { AccountForm } from './AccountForm'
 import { onlineClient } from './client'
+import { economyOrigin } from './competitiveConfig'
 import { PlayerProfile } from './PlayerProfile'
+
+const CompetitiveGame = lazy(async () => ({ default: (await import('./CompetitiveGame')).CompetitiveGame }))
 
 export default function OnlineMode() {
   const client = onlineClient
@@ -28,6 +31,13 @@ export default function OnlineMode() {
     }
   }
 
+  const world = new URLSearchParams(location.search).get('world')
+  if (client && session && economyOrigin && world && /^[0-9a-f-]{36}$/i.test(world)) {
+    return <Suspense fallback={<p role="status">Loading competitive play…</p>}>
+      <CompetitiveGame key={`${session.user.id}:${world}`} client={client} origin={economyOrigin} player={session.user.id} world={world} />
+    </Suspense>
+  }
+
   return (
     <>
       <header className="topbar">
@@ -40,7 +50,8 @@ export default function OnlineMode() {
           {session && <button type="button" className="outline" disabled={signingOut}
             onClick={() => void signOut()}>Sign out</button>}
         </div>
-        <p className="panel online-panel online-notice">Create or join private worlds. Competitive economies are read-only in this release. Each world starts with its own server-created empire and five plots.</p>
+        <p className="panel online-panel online-notice">Create or join private worlds. Each world starts with its own server-created empire and five plots.
+          {economyOrigin ? ' Open a world to manage its competitive estate.' : ' Competitive play requires a configured economy service.'}</p>
         {error && <p className="cost-note" role="alert">{error}</p>}
         {client ? (
           session === undefined ? <p role="status">Checking your session…</p>
