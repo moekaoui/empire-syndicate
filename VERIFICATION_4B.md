@@ -53,3 +53,7 @@ npm test -- src/simulation/progression.test.ts
 - World settlements run when players connect, refresh or act. The full journal and action receipts are retained in the database. The game shows recent history and has no older-history pagination, retention policy or receipt compaction yet. Capacity testing covered world admission and per-estate settlement, with hosted multiworld load testing pending.
 - Service reachability and auth are required for competitive actions. A pending action is retained in the tab's session storage when available. Local play continues independently through its existing save.
 - Rankings, inter-player trading, and Milestone 4C are outside this release. The tested services ran locally. See [ONLINE_SETUP.md](ONLINE_SETUP.md) to run them.
+
+## Merge review
+
+The review fixed a session boundary in the competitive browser client. When Auth rejects an access token, the client refreshes the session once and resends the same command with the same request ID. Both the initial request and retry require the authenticated user to match the estate screen's player. This prevents an unresolved intent from crossing accounts if the session changes while the screen is open.

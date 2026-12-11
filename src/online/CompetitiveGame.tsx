@@ -50,11 +50,16 @@ export function CompetitiveGame({ client, origin, player, world }: {
     if (action) savePending(intent)
     try {
       const { data: { session } } = await client.auth.getSession()
-      if (!session) throw new Error('Sign in again and retry the outstanding request.')
-      const response = await fetch(`${origin}/v1/economy`, {
-        method: 'POST', headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
+      if (session?.user.id !== player) throw new Error('Sign in again and retry the outstanding request.')
+      const send = (token: string) => fetch(`${origin}/v1/economy`, {
+        method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ worldId: world, ...intent }), signal: AbortSignal.timeout(20000),
       })
+      let response = await send(session.access_token)
+      if (response.status === 401) {
+        const { data: { session: renewed } } = await client.auth.refreshSession()
+        if (renewed?.user.id === player) response = await send(renewed.access_token)
+      }
       if (!response.ok) {
         const failure: { error?: string } = await response.json()
         if ([400, 409, 413].includes(response.status)) {
@@ -85,7 +90,7 @@ export function CompetitiveGame({ client, origin, player, world }: {
     } finally {
       busy.current = false
     }
-  }, [client, origin, savePending, world])
+  }, [client, origin, player, savePending, world])
 
   useEffect(() => {
     function refresh() {
