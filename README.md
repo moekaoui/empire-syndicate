@@ -1,6 +1,6 @@
 # Empire Syndicate
 
-Empire Syndicate is a mobile-first industrial empire game. Milestone 3.5 balances long-term single-player progression and adds freight and logistics investments.
+Empire Syndicate is a mobile-first industrial empire game. The local single-player economy is available alongside the Milestone 4A account and private-world lobby.
 
 ## Run locally
 
@@ -12,6 +12,10 @@ npm run dev
 ```
 
 To serve the production build locally, run `npm run build` followed by `npm run preview`. Visit the production app online once so its service worker can cache it for offline use.
+
+## Online setup
+
+Use **Online mode** to access Supabase accounts, profiles, and private worlds. See [database and environment setup](ONLINE_SETUP.md) and the [Milestone 4A verification report](VERIFICATION_4A.md).
 
 ## Play
 
@@ -47,7 +51,7 @@ Save version 4 adds freight usage, logistics investments, and booked constructio
 
 | Check | Result |
 | --- | --- |
-| `npm test` | 102 tests passed, including all original gameplay behaviors, both legacy save formats, and the new economy |
+| `npm test` | 113 tests passed, including the existing single-player suite and public-key configuration checks |
 | `npm run lint` | Passed |
 | `npm run typecheck` | Passed |
 | `npm run build` | Passed, including PWA assets |
@@ -58,4 +62,4 @@ The [balancing report](BALANCING.md) compares the same six portfolios from day 1
 
 ## Known limitations
 
-Timing and storage use the local browser. On browsers without Web Locks, use one active tab. Site sales attribution treats untracked inventory as sold first, followed by output from producers in plot order. Analytics estimates use current market assumptions for payback, which excludes future repair costs and does not guarantee profit. Save data stays in the browser profile and origin. Multiplayer, physical-device PWA installation and broad cross-browser verification are future work.
+Timing and storage use the local browser. On browsers without Web Locks, use one active tab. Site sales attribution treats untracked inventory as sold first, followed by output from producers in plot order. Analytics estimates use current market assumptions for payback, which excludes future repair costs and does not guarantee profit. Save data stays in the browser profile and origin. Competitive economy commands, physical-device PWA installation and broad cross-browser verification are future work.

@@ -54,7 +54,8 @@ export function App() {
     <>
       <header className="topbar">
         <div className="brand"><span className="brand-icon" aria-hidden="true">▥</span> Empire <strong>Syndicate</strong></div>
-        <span className="local"><span aria-hidden="true" /> Local game</span>
+        <div className="mode-switch"><span className="local"><span aria-hidden="true" /> Local game</span>
+          <a className="mode-link" href="/?mode=online">Online mode</a></div>
       </header>
 
       <nav className="navigation" aria-label="Game sections">

@@ -13,9 +13,12 @@
     "typecheck": "tsc -b",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "online:start": "supabase start -x studio,imgproxy,realtime,storage-api,edge-runtime,logflare,vector,postgres-meta,supavisor",
+    "test:online": "node --test scripts/test-online.mjs"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "pixi.js": "^8.23.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
@@ -29,6 +32,7 @@
     "eslint": "^9.39.5",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.0",
+    "supabase": "^3.5.0",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.75.0",
     "vite": "^7.3.8",
