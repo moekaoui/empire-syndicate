@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "functions": {
+    "api/v1/[endpoint].ts": {
+      "maxDuration": 30
+    }
+  },
+  "rewrites": [
+    { "source": "/v1/:endpoint(economy|rankings)", "destination": "/api/v1/:endpoint" }
+  ]
+}

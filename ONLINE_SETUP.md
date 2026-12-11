@@ -63,3 +63,28 @@ The CLI applies versioned migrations from [supabase/migrations](supabase/migrati
 `POST /v1/economy` takes an authenticated Supabase bearer token and a JSON object with `worldId`, `requestId` and `action`. IDs are UUIDs. An action contains only the relevant intent fields. `action: null` requests the current authoritative snapshot and settles anything due. An action that reaches the simulation returns the authoritative state and any domain error. HTTP 409 indicates that the same request ID was already used for a different action. Retry an ambiguous network failure with the same request ID and action.
 
 The service listens on loopback and allows the configured frontend origin. The browser uses only a public key and transmits intent. A hosted environment will need separately approved Auth, database, TLS and API routing. Account deletion, password recovery, world departure and ownership transfer are outside this release.
+
+## Hosted Supabase and Vercel after approval
+
+Use a separate Supabase project for testing before using a live database. Keep hosted invitations private and use deployment access controls appropriate for the intended testers. Use an approved Vercel project and avoid automatically deploying branches or assigning a public domain before approval.
+
+1. In Supabase, enable email/password signup and email confirmation, disable anonymous sign-ins, and configure approved SMTP for invitations to testers. Set **Site URL** to the exact intended application origin, for example `https://empire.example.com`. Add the corresponding `https://empire.example.com/?mode=online` callback to **Redirect URLs**. Authorize a separate exact URL for a protected preview if used. Keep PostgREST configured to expose `public` and leave `competitive_private` out.
+2. With an authorized Supabase CLI session, link the verified project with `npx supabase link --project-ref PROJECT_REF`. Review `npx supabase db push --dry-run` first. After approval for that database, apply the pending migrations with `npx supabase db push`. Use an administrative connection only for migrations and role setup.
+3. Create the dedicated database login described above. Give it membership in `competitive_engine`. Use a TLS-verified connection string for that login. For serverless IPv4 connectivity, use the project's Supavisor transaction pooler connection details from **Connect**, its pooler region and transaction-mode port (typically 6543). The username for a custom pooler role has the form `empire_economy_login.PROJECT_REF`. Set `sslmode=verify-full` and configure the provider CA if the chosen endpoint's certificate needs it. A direct TLS connection can be used if routing and connection limits allow it. The API uses actual SQL transactions and no named prepared statements.
+4. In Vercel, use the repository root, Vite preset, a supported Node runtime (22 or 24), build command `npm run build` and output directory `dist`. The checked-in `vercel.json` routes `/v1/economy` and `/v1/rankings` to the Node function. Configure the function near the Supabase database region. The hosted entry uses the same request handler as the loopback service.
+5. In the chosen Vercel environment, set the following values. Use the exact origin that the tester opens. Preview and production need separate origins, Supabase redirects and secrets.
+
+| Variable | Hosted value |
+| --- | --- |
+| `VITE_SUPABASE_URL` | `https://PROJECT_REF.supabase.co` |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | The corresponding Supabase publishable key or legacy anon key |
+| `VITE_COMPETITIVE_API_URL` | `same-origin` |
+| `COMPETITIVE_WEB_ORIGIN` | The exact authorized HTTPS app origin |
+| `COMPETITIVE_DATABASE_URL` | Dedicated login DSN from step 3, stored as a server-only secret |
+| `COMPETITIVE_POOL_SIZE` | Start with 2 connections per warm function instance and size the overall connection budget after load verification |
+
+6. For an approved protected deployment, verify email confirmation in the same browser, account isolation, a world with two real accounts, a retried command and the standings before allowing wider access. Inspect Auth, function and database logs for errors and verify pool utilization. Never place database, administrative or service-role secrets in browser variables. No hosted service was provisioned for this milestone.
+
+Standings are generated on authorized demand and cached for 60 seconds per world. They apply the current simulation to every member at one database timestamp. Their snapshots and each player's daily history record the projected financial comparisons. Reading rankings leaves the players' saved production and loan cursors untouched. Players settle their own saved progress when they connect or act, with loan obligations measured on calendar time. Quiet worlds have gaps in their chart history.
+
+For local legacy HS256 Auth, `SUPABASE_TEST_JWT_SECRET` can optionally enable an integration check with an expired signed token. Supply it only from the disposable local Auth service, keep it out of browser configuration, and omit it for Auth instances using asymmetric signing keys.

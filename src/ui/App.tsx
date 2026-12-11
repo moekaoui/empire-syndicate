@@ -46,7 +46,7 @@ type GameModel = Pick<ReturnType<typeof useEmpire>,
 
 export function Game({ model, competitive }: {
   model: GameModel
-  competitive?: { netWorth: number; online: boolean; notice: ReactNode }
+  competitive?: { netWorth: number; online: boolean; notice: ReactNode; ranks: ReactNode; marketNow: number }
 }) {
   const { empire, status, now, dispatch, feedback, offline, dismissOffline } = model
   const [section, setSection] = useState<Section>('Empire')
@@ -114,6 +114,7 @@ export function Game({ model, competitive }: {
         )}
 
         {section === 'Empire' && <>
+          {competitive && <p className="panel cost-note competitive-debt">Offline production is capped at 24 hours. Loan installments and interest continue on calendar days while you are away.</p>}
           <details className="panel onboarding">
             <summary>Getting started</summary>
             <ol>
@@ -164,14 +165,14 @@ export function Game({ model, competitive }: {
           </div>
         </>}
         {section === 'Finance' && <FinancePanel empire={empire} now={now} dispatch={dispatch} />}
-        {section === 'Market' && <MarketPanel empire={empire} now={now} dispatch={dispatch} />}
+        {section === 'Market' && <MarketPanel empire={empire} now={competitive?.marketNow ?? now} dispatch={dispatch} />}
         {section === 'Build' && <BuildPanel empire={empire} dispatch={dispatch} showEmpire={() => navigate('Empire')} />}
-        {section === 'Ranks' && (
+        {section === 'Ranks' && (competitive?.ranks ?? (
           <section className="panel section-content">
             <h2>World rankings</h2>
-            <p>{competitive ? 'Competitive rankings arrive in a future milestone.' : 'Rankings will be available in private multiplayer worlds.'}</p>
+            <p>Open a private world in Online mode to compare competitive empires.</p>
           </section>
-        )}
+        ))}
         <footer role="status" className={(competitive ? competitive.online : status === 'saved') ? 'save-status saved' : 'save-status'}>
           <span aria-hidden="true">●</span> {competitive ? (competitive.online ? 'Authoritative server snapshot' : 'Disconnected · last confirmed snapshot') : saveLabels[status]}
         </footer>

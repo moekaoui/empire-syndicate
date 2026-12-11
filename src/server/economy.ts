@@ -28,7 +28,9 @@ export class RequestError extends Error {
   }
 }
 
-export function executeEconomy(estate: Pick<LockedEstate, 'snapshot' | 'cash' | 'settledAt' | 'now' | 'seed'>, action: Action | null) {
+type StoredEstate = Pick<LockedEstate, 'snapshot' | 'cash' | 'settledAt' | 'seed'>
+
+export function readEstate(estate: StoredEstate) {
   const current = estate.snapshot ?? createEconomy(estate.settledAt)
   if (!estate.snapshot) {
     current.cashCents = estate.cash
@@ -36,6 +38,11 @@ export function executeEconomy(estate: Pick<LockedEstate, 'snapshot' | 'cash' | 
   }
   if (current.management.marketSeed !== estate.seed) throw new Error('Estate market seed mismatch')
 
+  return current
+}
+
+export function executeEconomy(estate: StoredEstate & { now: number }, action: Action | null) {
+  const current = readEstate(estate)
   const journal: Entry[] = []
   const result = transact(current, estate.now, action ?? undefined, journal, true)
   const progressed = result.produced > 0 || result.skipped > 0
@@ -57,7 +64,7 @@ export async function runCommand(pool: Pool, actor: string, command: Command): P
   const digest = action ? createHash('sha256').update(JSON.stringify(action)).digest() : null
   const connection = await pool.connect()
   try {
-    await connection.query('begin')
+    await connection.query('begin; set local statement_timeout = 15000')
     const locked = await connection.query<{ estate: LockedEstate }>(
       'select competitive_private.lock_economy($1, $2, $3) as estate', [actor, worldId, digest ? requestId : null],
     )

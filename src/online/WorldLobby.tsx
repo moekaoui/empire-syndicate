@@ -125,7 +125,12 @@ export function WorldLobby({ client, player }: { client: OnlineClient; player: s
         )}
       </section>
       {selected && <WorldDetail key={selected.id} client={client} world={selected} player={player}
-        invitation={invite?.world_id === selected.id ? invite : undefined} updateInvitation={setInvite} />}
+        invitation={invite?.world_id === selected.id ? invite : undefined} updateInvitation={setInvite}
+        clearInvitation={id => setInvite(previous => previous?.world_id === id ? undefined : previous)}
+        updateWorld={world => {
+          setSelected(current => current?.id === world.id ? world : current)
+          setRefresh(current => current + 1)
+        }} />}
     </div>
   )
 }
