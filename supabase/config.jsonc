@@ -1,0 +1,36 @@
+{
+  "project_id": "empire-syndicate",
+  "api": {
+    "enabled": true,
+    "port": 54321,
+    "schemas": ["public"],
+    "extra_search_path": ["public", "extensions"],
+    "max_rows": 1000
+  },
+  "db": {
+    "port": 54322,
+    "shadow_port": 54320,
+    "major_version": 17,
+    "seed": { "enabled": false }
+  },
+  "studio": { "enabled": false },
+  "local_smtp": { "enabled": true, "port": 54324 },
+  "storage": { "enabled": false },
+  "realtime": { "enabled": false },
+  "edge_runtime": { "enabled": false },
+  "analytics": { "enabled": false },
+  "auth": {
+    "enabled": true,
+    "site_url": "http://127.0.0.1:5173",
+    "additional_redirect_urls": ["http://127.0.0.1:5173/**", "http://localhost:5173/**", "http://127.0.0.1:4173/**", "http://localhost:4173/**"],
+    "enable_signup": true,
+    "enable_anonymous_sign_ins": false,
+    "email": {
+      "enabled": true,
+      "enable_confirmations": true,
+      "double_confirm_changes": true
+    },
+    // The disposable project sends email only to the local testing inbox.
+    "rate_limit": { "email_sent": 100, "sign_in_sign_ups": 100, "token_verifications": 100 }
+  }
+}
