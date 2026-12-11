@@ -52,6 +52,15 @@ export default function OnlineMode() {
         </div>
         <p className="panel online-panel online-notice">Create or join private worlds. Each world starts with its own server-created empire and five plots.
           {economyOrigin ? ' Open a world to manage its competitive estate.' : ' Competitive play requires a configured economy service.'}</p>
+        <details className="panel online-panel">
+          <summary>How competitive worlds work</summary>
+          <ul>
+            <li>Every member starts with the same cash and land. Each world keeps its own empire. Sign in on another device to continue.</li>
+            <li>NPC prices follow the same schedule for all members. All changes must be confirmed by the server.</li>
+            <li>Standings compare estate net worth, operating profit, revenue and built sites at a shared server timestamp.</li>
+            <li>Only the latest 24 hours can produce while you are away. Loan installments and interest continue on calendar days.</li>
+          </ul>
+        </details>
         {error && <p className="cost-note" role="alert">{error}</p>}
         {client ? (
           session === undefined ? <p role="status">Checking your session…</p>

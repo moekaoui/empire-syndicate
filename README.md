@@ -1,6 +1,6 @@
 # Empire Syndicate
 
-Empire Syndicate is a mobile-first industrial empire game. The local single-player economy is available alongside the Milestone 4A account and private-world lobby.
+Empire Syndicate is a mobile-first industrial empire game. Play locally or sign in to a private competitive world with independent estates and server-calculated standings.
 
 ## Run locally
 
@@ -15,7 +15,7 @@ To serve the production build locally, run `npm run build` followed by `npm run 
 
 ## Online setup
 
-Use **Online mode** to access Supabase accounts, profiles, and private worlds. See [database and environment setup](ONLINE_SETUP.md) and the [Milestone 4A verification report](VERIFICATION_4A.md).
+Use **Online mode** to access accounts and your competitive worlds. See [database and hosting setup](ONLINE_SETUP.md) and the [multiplayer verification report](VERIFICATION_4C.md).
 
 ## Play
 
@@ -31,7 +31,7 @@ Use **Online mode** to access Supabase accounts, profiles, and private worlds. S
 - Cycles consume inputs, power, wages, and maintenance only when they can produce. Automatic repairs run before a funded cycle. One-time manual repairs restore full condition. Site analytics value output at the bid and inputs at replacement cost. Tracked warehouse output contributes revenue to its producing site when sold.
 - Standard freight is shared across the estate and limited per resource. Automatic trades use a portion of standard capacity. Manual overflow remains available and pays higher handling fees. Routes renew at UTC midnight. Net worth includes cash, inventory after freight and booked asset resale value, less outstanding debt. Operating profit also deducts freight.
 - Loans have a 2% origination fee and term-based daily interest on outstanding principal. The estate’s hard assets increase its credit limit. Daily repayments attempt to collect interest and principal from available cash. Missed amounts remain due. Bankruptcy clears debt, businesses, stock, land and trade policies, retaining the empire name and latest financial history.
-- Debt, automation and production settle chronologically. The bank runs first when events tie, followed by market rules and then plot order. Actions settle due work before applying new settings or orders. A single catch-up processes the latest 24 hours of scheduled events. Old cycles and old due events outside that window are skipped. Cash, stock, ledger and clocks commit in the same local save.
+- Debt, automation and production settle chronologically. The bank runs first when events tie, followed by market rules and then plot order. Actions settle due work before applying new settings or orders. A local catch-up processes the latest 24 hours of scheduled events and skips older cycles and due dates. Competitive loans still follow calendar days. Cash, stock, ledger and clocks commit together.
 - The history retains 120 entries. Operating costs by site and trades with the same description are combined within each hour. Analytics retain current-site lifetime totals independently of the recent history.
 
 ## Architecture and saves
@@ -62,4 +62,4 @@ The [balancing report](BALANCING.md) compares the same six portfolios from day 1
 
 ## Known limitations
 
-Timing and storage use the local browser. On browsers without Web Locks, use one active tab. Site sales attribution treats untracked inventory as sold first, followed by output from producers in plot order. Analytics estimates use current market assumptions for payback, which excludes future repair costs and does not guarantee profit. Save data stays in the browser profile and origin. Competitive economy commands, physical-device PWA installation and broad cross-browser verification are future work.
+Timing and storage use the local browser. On browsers without Web Locks, use one active tab. Site sales attribution treats untracked inventory as sold first, followed by output from producers in plot order. Analytics estimates use current market assumptions for payback, which excludes future repair costs and does not guarantee profit. Save data stays in the browser profile and origin. Physical-device PWA installation, broad cross-browser verification and hosted load tests are future work.
