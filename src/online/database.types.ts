@@ -9,6 +9,7 @@ export type Database = {
                 Row: {
                     "cash_cents": number;
                     "created_at": string;
+                    "net_worth_cents": number;
                     "player_id": string;
                     "settled_at": string;
                     "state_version": number;
@@ -18,6 +19,7 @@ export type Database = {
                 Insert: {
                     "cash_cents": number;
                     "created_at": string;
+                    "net_worth_cents"?: number;
                     "player_id": string;
                     "settled_at": string;
                     "state_version"?: number;
@@ -26,6 +28,7 @@ export type Database = {
                 Update: {
                     "cash_cents"?: number;
                     "created_at"?: string;
+                    "net_worth_cents"?: number;
                     "player_id"?: string;
                     "settled_at"?: string;
                     "state_version"?: number;
@@ -161,6 +164,7 @@ export type Database = {
                     "capacity": number;
                     "created_at": string;
                     "id": string;
+                    "market_seed": number;
                     "name": string;
                     "owner_id": string;
                     "ruleset_id": string;
@@ -170,6 +174,7 @@ export type Database = {
                     "capacity": number;
                     "created_at"?: string;
                     "id"?: string;
+                    "market_seed"?: number;
                     "name": string;
                     "owner_id": string;
                     "ruleset_id"?: string;
@@ -178,6 +183,7 @@ export type Database = {
                     "capacity"?: number;
                     "created_at"?: string;
                     "id"?: string;
+                    "market_seed"?: number;
                     "name"?: string;
                     "owner_id"?: string;
                     "ruleset_id"?: string;

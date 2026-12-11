@@ -5,12 +5,14 @@ import { tuning } from '../domain/tuning'
 import { transact } from './actions'
 import { creditLimit } from './banking'
 import { standardFreight } from './freight'
+import type { ProgressionDriver } from './progressionHarness'
 import { simulateProgression } from './progressionHarness'
 
 describe('scheduled progression', () => {
   it('runs six portfolios through calendar checkpoints', () => {
     const path = process.env.EMPIRE_PROGRESSION_REPORT
-    const rows = simulateProgression(path ? 365 : 7, {
+    const competitivePath = process.env.EMPIRE_COMPETITIVE_PROGRESSION_REPORT
+    const driver: ProgressionDriver = {
       normalSale: (state, id, now) => standardFreight(state.management, id, now).remaining,
       warehouse: state => capacity(state.management.extraPlots, state.management.hubLevel),
       hubLevel: state => state.management.hubLevel,
@@ -25,7 +27,8 @@ describe('scheduled progression', () => {
         return level < tuning.freight.hubs.length && state.cashCents > hub(level).cost * 2 + reserve
           ? transact(state, now, { kind: 'hub', level }).state : state
       },
-    })
+    }
+    const rows = simulateProgression(path ? 365 : 7, driver)
     expect(new Set(rows.map(row => row.profile)).size).toBe(6)
     expect(rows.every(row => Number.isFinite(row.worth) && row.cash >= 0)).toBe(true)
     expect(rows.some(row => row.lostHours > 0)).toBe(true)
@@ -54,5 +57,10 @@ describe('scheduled progression', () => {
       }
     }
     if (path) writeFileSync(path, JSON.stringify(rows, null, 2))
+    if (competitivePath) {
+      const competitive = simulateProgression(365, { ...driver, worldSeed: 73 })
+      expect(competitive.every(row => Number.isFinite(row.worth) && row.cash >= 0)).toBe(true)
+      writeFileSync(competitivePath, JSON.stringify(competitive, null, 2))
+    }
   }, 240_000)
 })

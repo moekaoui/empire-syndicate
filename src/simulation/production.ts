@@ -2,7 +2,9 @@ import { createEconomy, cycleMs, offlineCapMs } from '../domain/economy'
 import type { Building, Economy } from '../domain/economy'
 import type { PlotId } from '../domain/empire'
 import { automationMs, createSite, dayMs, ownedPlots } from '../domain/management'
-import { loanDue } from './banking'
+import type { Entry } from '../domain/management'
+import { journalEntries } from './ledger'
+import { loanDue, settleElapsedLoan } from './banking'
 import { inspectSite, operateSite } from './site'
 import { runAutomation } from './trading'
 
@@ -31,7 +33,7 @@ export function hasAutomation(state: Economy) {
   return Object.values(state.management.rules).some(rule => rule.buyEnabled || rule.sellEnabled)
 }
 
-export function settle(state: Economy, now: number): Settlement {
+export function settle(state: Economy, now: number, journal?: Entry[], calendarDebt = false): Settlement {
   const result: Settlement = { state, produced: 0, skipped: 0, capped: false }
   if (now <= state.settledAt) return result
 
@@ -42,6 +44,7 @@ export function settle(state: Economy, now: number): Settlement {
   function edit() {
     if (result.state === state) {
       result.state = structuredClone(state)
+      journalEntries(result.state.management, journal)
       result.state.settledAt = now
     }
     return result.state
@@ -55,7 +58,10 @@ export function settle(state: Economy, now: number): Settlement {
     }
     const management = updated.management
     if (automatic) management.nextAutomationAt = nextAfter(management.nextAutomationAt, automationMs, cutoff)
-    if (management.loan) management.loan.nextDueAt = nextAfter(management.loan.nextDueAt, dayMs, cutoff)
+    if (management.loan) {
+      if (calendarDebt) settleElapsedLoan(updated, cutoff)
+      else management.loan.nextDueAt = nextAfter(management.loan.nextDueAt, dayMs, cutoff)
+    }
   }
 
   for (;;) {

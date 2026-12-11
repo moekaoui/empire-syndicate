@@ -29,7 +29,7 @@ export function productionPlan(state: Economy, building: Building, site: Site, n
   const laborRate = site.staffing === tuning.labor.overtimeCrew ? tuning.labor.overtimeWages : site.staffing
   const costs = {
     wages: Math.ceil(definition.operating.wages * throughput * laborRate * site.wageRate / 1_000_000),
-    electricity: grid * marketQuote('energy', now).buy,
+    electricity: grid * marketQuote('energy', now, state.management.marketSeed).buy,
     maintenance: Math.ceil(definition.operating.maintenance * (throughput + (building.level - 1) * tuning.upgrades.maintenancePerLevel) / 100),
   }
   const wear = site.staffing > 100 ? tuning.labor.overtimeWear : site.staffing === 100 ? tuning.labor.standardWear : tuning.labor.reducedWear
@@ -59,8 +59,8 @@ export function inspectSite(state: Economy, building: Building, site: Site, now:
     : spaceNeeded > 0 ? { kind: 'storage', spaceNeeded } as const
     : centsNeeded > 0 ? { kind: 'cash', centsNeeded } as const
     : { kind: 'ready' } as const
-  const inputValue = resourceIds.reduce((sum, id) => sum + plan.inputs[id] * marketQuote(id, now).buy, 0) +
-    plan.localPower * marketQuote('energy', now).sell
+  const inputValue = resourceIds.reduce((sum, id) => sum + plan.inputs[id] * marketQuote(id, now, state.management.marketSeed).buy, 0) +
+    plan.localPower * marketQuote('energy', now, state.management.marketSeed).sell
   const outputValue = freightQuote(state.management, product, now, plan.output).net
   return { plan, status, service, inputValue, outputValue, margin: outputValue - inputValue - totalOperatingCost(plan.costs) }
 }

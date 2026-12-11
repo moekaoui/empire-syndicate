@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { starterPlots } from '../domain/empire'
+import { economyOrigin } from './competitiveConfig'
+import { plots as mapPlots } from '../domain/empire'
 import { money } from '../ui/economyText'
 import type { OnlineClient } from './client'
 import type { Database } from './database.types'
@@ -75,10 +76,11 @@ export function WorldDetail({ client, world, player, invitation, updateInvitatio
             <div><dt>Players</dt><dd>{details.players} / {world.capacity}</dd></div>
             <div><dt>Your world balance</dt><dd>{money(details.cashCents)}</dd></div>
           </dl>
+          {economyOrigin && <a className="mode-link" href={`/?mode=online&world=${id}`}>Open competitive estate</a>}
           <div>
-            <h3>Starter plots · {details.plots.length}</h3>
+            <h3>{details.plots.length > 5 ? 'Owned plots' : 'Starter plots'} · {details.plots.length}</h3>
             <ul className="online-plot-list">
-              {details.plots.map(key => <li key={key}>{starterPlots.find(plot => plot.id === key)?.name ?? key}</li>)}
+              {details.plots.map(key => <li key={key}>{mapPlots.find(plot => plot.id === key)?.name ?? key}</li>)}
             </ul>
           </div>
         </>

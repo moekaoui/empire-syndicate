@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { Buffer } from 'node:buffer'
+import { performance } from 'node:perf_hooks'
 import { env } from 'node:process'
 import { URL } from 'node:url'
 import { setTimeout } from 'node:timers/promises'
@@ -28,6 +29,7 @@ const claim = key?.split('.')[1]
 assert.ok(key?.startsWith('sb_publishable_') || (claim && JSON.parse(Buffer.from(claim, 'base64url')).role === 'anon'),
   'Local Supabase did not report a browser-safe public key.')
 
+const economyAddress = env.COMPETITIVE_TEST_URL && localEndpoint(env.COMPETITIVE_TEST_URL)
 const tag = `es4a-${randomUUID().replaceAll('-', '').slice(0, 12)}`
 const dbContainer = env.SUPABASE_TEST_DB_CONTAINER ?? 'supabase_db_empire-syndicate'
 assert.match(dbContainer, /^[a-zA-Z0-9_.-]+$/, 'Supply a local Docker container name.')
@@ -81,7 +83,7 @@ async function createAccount(index) {
   const { data, error } = await apiClient.rpc('save_player_profile', { p_display_name: `Tester ${index}` })
   assert.equal(error?.code, undefined, 'Saving the authenticated profile failed.')
   assert.equal(data.id, login.data.user.id)
-  return { id: data.id, api: apiClient }
+  return { id: data.id, api: apiClient, token: login.data.session.access_token }
 }
 
 async function createWorld(account, name, capacity) {
@@ -237,6 +239,177 @@ test('online foundation with real Auth, REST and PostgreSQL', { timeout: 180_000
       (select count(*) from public.competitive_plots where world_id = '${crowded.world_id}');`)
     assert.equal(counts, '20:20:100')
   })
+
+  if (economyAddress) {
+    async function command(account, worldId, action = null, requestId = randomUUID(), extra = {}) {
+      const response = await globalThis.fetch(`${economyAddress}/v1/economy`, {
+        method: 'POST',
+        headers: { ...(account && { Authorization: `Bearer ${account.token}` }), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ worldId, requestId, action, ...extra }),
+      })
+      return { status: response.status, body: await response.json() }
+    }
+
+    const dig = (world, account) => `world_id = '${world}' and player_id = '${account.id}'`
+    function fixture(world, account, snapshot) {
+      const where = dig(world, account)
+      const json = JSON.stringify(snapshot).replaceAll("'", "''")
+      sql(`begin;
+        update public.competitive_empires set settled_at = to_timestamp(${snapshot.settledAt} / 1000.0),
+          cash_cents = ${snapshot.cashCents} where ${where};
+        update competitive_private.economy_states set snapshot = '${json}'::jsonb where ${where};
+        commit;`)
+    }
+    async function execute(account, world, action, requestId) {
+      const result = await command(account, world, action, requestId)
+      assert.equal(result.status, 200, result.body.error)
+      return result.body
+    }
+
+    await t.test('authenticates commands, enforces estate ownership and denies direct private access', async () => {
+      const a = await createWorld(host, 'Economy security', 3)
+      const b = await createWorld(host, 'Economy second world', 1)
+      assert.equal((await join(member, a.invite_code)).data, a.world_id)
+      assert.equal((await command(null, a.world_id)).status, 401)
+      assert.equal((await command({ token: 'not.a.token' }, a.world_id)).status, 401)
+      assert.equal((await command(outsider, a.world_id)).status, 403)
+      assert.equal((await command(member, b.world_id)).status, 403)
+      for (const extra of [{ playerId: host.id }, { now: 0 }, { cashCents: 10_000_000 }, { price: 1 }, { netWorth: 2 }]) {
+        assert.equal((await command(member, a.world_id, null, randomUUID(), extra)).status, 400)
+      }
+      assert.equal((await command(member, a.world_id, { kind: 'buy', resource: 'logs', quantity: 1, price: 1 })).status, 400)
+      const actor = await execute(member, a.world_id, { kind: 'buy', resource: 'logs', quantity: 1 })
+      assert.equal(actor.empire.inventory.logs, 1)
+      assert.equal((await execute(host, a.world_id)).empire.inventory.logs, 0)
+      assert.equal((await execute(host, b.world_id)).empire.inventory.logs, 0)
+      assert.equal(actor.empire.management.marketSeed, (await execute(host, a.world_id)).empire.management.marketSeed)
+      assert.equal(sql(`select (
+        has_table_privilege('authenticated', 'competitive_private.economy_states', 'select') or
+        has_function_privilege('authenticated', 'competitive_private.lock_economy(uuid,uuid,uuid)', 'execute') or
+        has_function_privilege('anon', 'competitive_private.commit_economy(uuid,uuid,bigint,jsonb,bigint,text[],jsonb,uuid,bytea,jsonb)', 'execute') or
+        has_table_privilege('competitive_engine', 'public.competitive_empires', 'update') or
+        has_table_privilege('competitive_engine', 'competitive_private.economy_states', 'select')
+      )::int;`), '0')
+      assert.equal((await host.api.from('competitive_empires').update({ net_worth_cents: 999 }).eq('world_id', a.world_id)).error.code, '42501')
+    })
+
+    await t.test('serializes purchases and construction and binds replayed IDs to one canonical payload', async () => {
+      const world = (await createWorld(host, 'Economy race', 1)).world_id
+      const starting = (await execute(host, world)).empire
+      fixture(world, host, { ...starting, cashCents: 950_000 })
+      const buy = { kind: 'buy', resource: 'steel', quantity: 100 }
+      const requests = await Promise.all([execute(host, world, buy), execute(host, world, buy)])
+      assert.equal(requests.filter(result => !result.error).length, 1)
+      assert.equal(requests.filter(result => result.error).length, 1)
+      const id = randomUUID()
+      const a = { kind: 'construct', plot: 'north-yard', business: 'logging' }
+      const duplicate = await Promise.all([execute(host, world, a, id), execute(host, world,
+        { business: 'logging', plot: 'north-yard', kind: 'construct' }, id)])
+      assert.deepEqual(duplicate[0], duplicate[1])
+      assert.ok(duplicate[0].error, 'The estate spent its budget on steel before construction.')
+      assert.equal((await command(host, world, { ...a, business: 'farm' }, id)).status, 409)
+      const rich = (await createWorld(host, 'Construction race', 1)).world_id
+      const builds = await Promise.all([execute(host, rich, a), execute(host, rich, { ...a, business: 'farm' })])
+      assert.equal(builds.filter(result => !result.error).length, 1)
+      assert.equal(Object.keys((await execute(host, rich)).empire.buildings).length, 1)
+      assert.equal(sql(`select count(*) from competitive_private.financial_events where ${dig(rich, host)} and kind = 'capital';`), '1')
+    })
+
+    await t.test('settles offline once and atomically credits only real, unique opening orders', async () => {
+      const world = (await createWorld(host, 'Offline and orders', 1)).world_id
+      const bought = await execute(host, world, { kind: 'buy', resource: 'logs', quantity: 24 })
+      const resale = await execute(host, world, { kind: 'sell', resource: 'logs', quantity: 24 })
+      assert.ok(resale.empire.cashCents < bought.empire.cashCents + 150_000)
+      assert.deepEqual(resale.empire.management.openingOrders, {})
+      const build = await execute(host, world, { kind: 'construct', plot: 'central-works', business: 'logging' })
+      const state = build.empire
+      state.settledAt = build.now - 3 * 86_400_000
+      state.buildings['central-works'].nextCycleAt = state.settledAt + 90_000
+      fixture(world, host, state)
+      const settled = await Promise.all(Array.from({ length: 3 }, () => execute(host, world)))
+      const completed = settled.find(result => result.offline)
+      assert.equal(settled.filter(result => result.offline).length, 1)
+      assert.equal(completed.offline.capped, true)
+      assert.equal(completed.offline.produced + completed.offline.skipped, 960)
+      assert.ok(completed.empire.inventory.logs >= 48)
+      const sell = { kind: 'sell', resource: 'logs', quantity: 24 }
+      const id = randomUUID()
+      const results = await Promise.all([execute(host, world, sell, id), execute(host, world, sell, id), execute(host, world, sell)])
+      assert.ok(results.every(result => result.empire.management.openingOrders.logs === 24))
+      const final = await execute(host, world)
+      assert.equal(final.empire.inventory.logs, completed.empire.inventory.logs - 48)
+      assert.equal(sql(`select count(*) from competitive_private.opening_order_claims where ${dig(world, host)};`), '1')
+      assert.equal(sql(`select sum(amount_cents) from competitive_private.financial_events where ${dig(world, host)} and kind = 'opening-order';`), '150000')
+
+      const borrow = { kind: 'borrow', amount: 300_000, term: 3 }
+      const loans = await Promise.all([execute(host, world, borrow), execute(host, world, borrow)])
+      assert.equal(loans.filter(result => !result.error).length, 1)
+      const loaned = (await execute(host, world)).empire
+      loaned.cashCents = 0
+      loaned.inventory.logs = 0
+      loaned.settledAt -= 4 * 86_400_000
+      loaned.management.loan.nextDueAt = loaned.settledAt + 86_400_000
+      delete loaned.buildings['central-works']
+      fixture(world, host, loaned)
+      const recoveries = await Promise.all([execute(host, world, { kind: 'recover' }), execute(host, world, { kind: 'recover' })])
+      assert.equal(recoveries.filter(result => !result.error).length, 1)
+      const recovered = (await execute(host, world)).empire
+      assert.equal(recovered.cashCents, 800_000)
+      assert.equal(recovered.management.loan, null)
+      assert.equal(recovered.management.openingOrders.logs, 24)
+      assert.equal(sql(`select count(*) from competitive_private.opening_order_claims where ${dig(world, host)};`), '1')
+      await execute(host, world, borrow)
+      const repaid = await execute(host, world, { kind: 'repay', full: true })
+      assert.equal(repaid.empire.cashCents, 794_000, 'Looping borrow and repayment incurs the origination fee.')
+      sql(`do $$
+      declare estate jsonb;
+      begin
+        estate := competitive_private.lock_economy('${host.id}', '${world}', null);
+        begin
+          perform competitive_private.commit_economy('${host.id}', '${world}', (estate->>'revision')::bigint,
+            jsonb_set(estate->'snapshot', '{cashCents}', '944000'),
+            944000, array['north-yard', 'iron-crossing', 'central-works', 'east-terminal', 'south-basin'],
+            jsonb_build_array(jsonb_build_object('at', (estate->>'now')::bigint, 'kind', 'opening-order',
+              'amount', 150000, 'description', 'Duplicate fixture')), null, null, null);
+          raise exception 'Duplicate credit committed';
+        exception when check_violation then null;
+        end;
+      end $$;`)
+      assert.equal((await execute(host, world)).empire.cashCents, 794_000)
+
+    })
+    await t.test('settles a fully expanded estate through the real database within the performance budget', async context => {
+      const world = (await createWorld(host, 'Settlement benchmark', 1)).world_id
+      const initial = await execute(host, world)
+      const state = initial.empire
+      const plotKeys = [...starterPlots, 'pine-ridge', 'west-landing', 'river-terminal', 'highland', 'rail-junction', 'outer-basin']
+      const industries = ['logging', 'sawmill', 'ironMine', 'coalMine', 'steelMill', 'farm', 'foodPlant', 'powerPlant']
+      state.cashCents = 1_000_000_000
+      state.settledAt -= 7 * 86_400_000
+      state.management.nextAutomationAt = state.settledAt + 300_000
+      state.management.extraPlots = 6
+      state.management.landInvestments = [650_000, 2_400_000, 6_000_000, 13_000_000, 27_000_000, 51_000_000]
+      state.management.hubLevel = 5
+      plotKeys.forEach((plot, index) => {
+        state.buildings[plot] = { business: industries[index % industries.length], level: 10, paused: false, nextCycleAt: state.settledAt + 90_000 }
+      })
+      for (const resource of ['logs', 'lumber', 'ironOre', 'coal', 'steel', 'grain', 'food', 'energy']) {
+        state.management.rules[resource] = {
+          buyBelow: 100, sellAbove: 160, dailyLimit: 1_000_000, day: 0, spent: 0, buyEnabled: true, sellEnabled: true,
+        }
+      }
+      fixture(world, host, state)
+      const start = performance.now()
+      const result = await execute(host, world)
+      const milliseconds = performance.now() - start
+      assert.equal(result.offline.capped, true)
+      assert.equal(result.offline.produced + result.offline.skipped, 11 * 960)
+      assert.ok(milliseconds < 5000)
+      const events = Number(sql(`select count(*) from competitive_private.financial_events where ${dig(world, host)};`))
+      assert.ok(events > 120)
+      context.diagnostic(`11 plots, ${events} events persisted, ${milliseconds.toFixed(1)} ms end to end`)
+    })
+  }
 
   await t.test('logs out the current client session', async () => {
     assert.ok((await member.api.auth.getSession()).data.session)

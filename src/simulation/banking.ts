@@ -63,6 +63,24 @@ export function loanDue(state: Economy, now: number) {
   if (payLoan(state, now, false)) loan.missed++
 }
 
+/** Settle calendar installments before the competitive production window. */
+export function settleElapsedLoan(state: Economy, cutoff: number) {
+  let loan = state.management.loan
+  while (loan && loan.nextDueAt <= cutoff) {
+    loanDue(state, loan.nextDueAt)
+    loan = state.management.loan
+    if (loan && loan.missed > 0 && loan.nextDueAt <= cutoff) {
+      // Cash cannot rise in this omitted production window. Every later
+      // installment also misses, and unpaid interest does not compound.
+      const missed = Math.floor((cutoff - loan.nextDueAt) / dayMs) + 1
+      loan.interestDue += missed * Math.ceil(loan.principal * loan.rateBps / 10_000)
+      loan.duePrincipal = Math.min(loan.principal, loan.duePrincipal + missed * loan.installment)
+      loan.missed += missed
+      loan.nextDueAt += missed * dayMs
+    }
+  }
+}
+
 export function liquidity(state: Economy, now: number) {
   const { management } = state
   let releasable = 0

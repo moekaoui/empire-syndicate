@@ -69,6 +69,7 @@ export interface Entry {
 }
 
 export interface Management {
+  marketSeed?: number
   extraPlots: number
   openingOrders: Partial<Record<ResourceId, number>>
   landInvestments: number[]
