@@ -165,6 +165,9 @@ begin
     raise exception 'This world is full.' using errcode = 'P0001';
   end if;
 
+  -- Version the locked row on admission. A join with a stale REPEATABLE READ
+  -- snapshot then gets a serialization failure instead of counting an old roster.
+  update public.worlds w set capacity = w.capacity where w.id = target_world;
   perform competitive_private.initialize_member(target_world, actor);
   return target_world;
 end;
