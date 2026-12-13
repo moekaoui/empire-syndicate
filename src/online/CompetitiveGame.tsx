@@ -126,14 +126,16 @@ export function CompetitiveGame({ client, origin, player, world }: {
     let canceled = false
     let busy = false
     let lastRead = 0
+    let pendingVisit = true
     async function refreshBriefing() {
-      if (busy || document.visibilityState !== 'visible' || Date.now() - lastRead < 30 * 60_000) return
+      if (!pendingVisit || busy || document.visibilityState !== 'visible') return
       busy = true
       try {
         const response = await sendCompetitive(client, player, `${origin}/v1/briefing`, { worldId: world })
         if (!response.ok) return
         const next: VisitReport = await response.json()
         lastRead = Date.now()
+        pendingVisit = false
         if (!canceled) setReport(next)
       } catch {
         // Operational notes stay available from the current confirmed estate.
@@ -141,11 +143,18 @@ export function CompetitiveGame({ client, origin, player, world }: {
         busy = false
       }
     }
+    function onVisibility() {
+      if (document.visibilityState !== 'visible' || Date.now() - lastRead < 30 * 60_000) return
+      pendingVisit = true
+      void refreshBriefing()
+    }
     void refreshBriefing()
-    document.addEventListener('visibilitychange', refreshBriefing)
+    const retry = window.setInterval(() => void refreshBriefing(), 45_000)
+    document.addEventListener('visibilitychange', onVisibility)
     return () => {
       canceled = true
-      document.removeEventListener('visibilitychange', refreshBriefing)
+      window.clearInterval(retry)
+      document.removeEventListener('visibilitychange', onVisibility)
     }
   }, [client, loaded, origin, player, world])
 

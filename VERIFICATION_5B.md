@@ -27,3 +27,7 @@ The screenshots use a disposable local estate at a fixed timestamp with a real s
 - The Journal shows 21 days of news and six-hour samples across the past seven days. The rank comparison requires two observed standings days and a recent latest sample. Unrecorded activity is not estimated.
 - Local legacy estates can opt in without altering past prices. New competitive worlds and migrated competitive worlds start after the grace period. Production, freight and banking behavior outside active event effects follow the approved rules.
 - Verification uses the real lean local Supabase stack and desktop/mobile Chromium viewports. No hosted services were provisioned. The owner-only playable preview runs solo play.
+
+## Merge review
+
+A failed briefing request previously waited for a tab visibility change. The client now retries an outstanding visit while visible. Successful requests stop the retry loop, and the database continues to coalesce repeat reads without moving the recorded visit boundary.
