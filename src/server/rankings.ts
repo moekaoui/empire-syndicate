@@ -1,3 +1,7 @@
+import type { EconomicEvent } from '../domain/economicEvents'
+import { withMarketEvents } from '../simulation/marketState'
+import { publishWorldMarket } from './worldMarket'
+import type { WorldMarket } from './worldMarket'
 import type { Pool } from 'pg'
 import type { Economy } from '../domain/economy'
 import { ownedPlots } from '../domain/management'
@@ -18,9 +22,9 @@ interface RankingEstate {
 type RankContext = Pick<WorldRanking, 'worldName' | 'capacity' | 'calculatedAt'>
 type RankSource = WorldRanking | (RankContext & { seed: number; ruleset: string; estates: RankingEstate[] })
 
-export function calculateStandings(estates: RankingEstate[], now: number, seed: number) {
+export function calculateStandings(estates: RankingEstate[], now: number, seed: number, events: readonly EconomicEvent[] = []) {
   const players: RankedPlayer[] = estates.map(({ playerId, displayName, host, ...estate }) => {
-    const { state } = transact(readEstate({ ...estate, seed }), now, undefined, undefined, true)
+    const { state } = transact(withMarketEvents(readEstate({ ...estate, seed }), events), now, undefined, undefined, true)
     const { netWorth, profit } = financialSummary(state, now)
     return {
       playerId, displayName, host, empireName: state.name, netWorth, profit, revenue: state.finance.revenue,
@@ -42,18 +46,19 @@ export async function loadRankings(pool: Pool, actor: string, world: string): Pr
   const connection = await pool.connect()
   try {
     await connection.query('begin; set local statement_timeout = 15000')
-    const locked = await connection.query<{ source: RankSource }>(
-      'select competitive_private.lock_rankings($1,$2) as source', [actor, world],
+    const locked = await connection.query<{ source: RankSource; calendar: WorldMarket }>(
+      'select competitive_private.lock_rankings($1,$2) as source, competitive_private.read_world_market($1,$2) as calendar', [actor, world],
     )
-    const source = locked.rows[0]?.source
-    if (!source) throw new Error('Ranking unavailable')
+    const row = locked.rows[0]
+    const source = row?.source
+    if (!row || !source) throw new Error('Ranking unavailable')
     if ('players' in source) {
       await connection.query('commit')
       return source
     }
     const { estates, calculatedAt, worldName, capacity, seed, ruleset } = source
     if (ruleset !== '3.5') throw new Error('Unknown competitive ruleset')
-    const players = calculateStandings(estates, calculatedAt, seed)
+    const players = calculateStandings(estates, calculatedAt, seed, publishWorldMarket(row.calendar, calculatedAt).events)
     const stored = await connection.query<{ history: RankSample[] }>(
       'select competitive_private.store_rankings($1,$2,$3,$4) as history',
       [actor, world, calculatedAt, JSON.stringify(players)],

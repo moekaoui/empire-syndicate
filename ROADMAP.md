@@ -7,9 +7,15 @@
    - **4A. Backend foundation:** Supabase accounts, profiles, private worlds, invitations, server-created estates, and database isolation.
    - **4B. Authoritative economy:** shared simulation on a trusted service, atomic estate settlement and commands, server pricing, financial journal and opening-order enforcement.
    - **4C. Competition:** world-scoped standings, historical performance, host controls and full-world multiplayer playtesting.
-5. Alpha
+5. Player experience and corporate strategy
    - **5A. Visual identity and player experience:** illustrated industrial district, mobile interface, staged feedback, display and sound preferences, guided opening and browser performance checks.
-   - Further alpha work includes physical-device accessibility and performance, security review and private deployment after approval.
+   - **5B. Living economy and CEO briefings:** shared economic events, the Syndicate Journal and data-backed return briefings.
+   - **5C. Corporate contracts and competitive bidding.**
+   - **5D. Corporate identity and headquarters.**
+   - **5E. Research and specialization.**
+   - **5F. Corporate rivalries and weekly challenges.**
+6. **Hosted testing and private alpha.**
+7. **Advanced industries, executive decisions and late-game investments.**
 Acceptance: no inert core controls, no fake multiplayer, no negative inventory, no duplicate offline rewards, clear financial feedback. Record test results and remaining issues before each milestone.
 
 ## Future industry tiers and capital investment

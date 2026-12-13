@@ -29,6 +29,12 @@ Open the **Field guide** from Empire to follow construction, production, selling
 4. Configure automatic buy and sell thresholds per resource. The five-minute scheduler uses available standard freight for surplus sales, then restocks within warehouse space, the configured daily budget, and the empire cash reserve. The spending day follows UTC.
 5. Expand land or the logistics hub in Build. Land increases warehouse capacity, and hub tiers increase both storage and standard freight. The latest vacant parcel can be sold if the reduced warehouse still fits your stock. Finance shows borrowing terms, the repayment schedule, debt, and transaction history. If a distressed estate cannot fund recovery from available assets, bankruptcy can restart it with five plots and $8,000.
 
+## Living economy
+
+Open **Journal** for published market stories, upcoming announcements and seven-day price charts. Open **CEO briefing** from Empire for cash flows since the last comparable visit, site issues, loan payments and relevant market conditions. New local estates and competitive worlds have a calendar. Existing local saves keep baseline prices unless you enable the calendar from the Journal.
+
+[5B balancing report](BALANCING_5B.md) · [5B verification](VERIFICATION_5B.md)
+
 ## Simulation rules
 
 - Amounts are integer cents. The market midpoint ranges within 6% of its listed base. Quotes apply a 6% spread above and below that midpoint, with outward rounding.
@@ -55,7 +61,7 @@ Save version 4 adds freight usage, logistics investments, and booked constructio
 
 | Check | Result |
 | --- | --- |
-| `npm test` | 122 tests passed, including single-player, competitive services and presentation preferences |
+| `npm test` | 130 tests passed, including disabled-baseline progression, event timing, briefing data and presentation preferences |
 | `npm run lint` | Passed |
 | `npm run typecheck` | Passed |
 | `npm run build` | Passed, including PWA assets |

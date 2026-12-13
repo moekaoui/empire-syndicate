@@ -3,6 +3,7 @@ import type { Economy, ResourceId } from '../domain/economy'
 import { dayMs, hub } from '../domain/management'
 import type { Management } from '../domain/management'
 import { tuning } from '../domain/tuning'
+import { activeEconomicEvent, eventModifiers } from './eventCalendar'
 import { marketQuote } from './market'
 
 export function standardFreight(management: Management, resource: ResourceId, now: number) {
@@ -21,13 +22,14 @@ export function standardFreight(management: Management, resource: ResourceId, no
 }
 
 export function freightQuote(management: Management, resource: ResourceId, now: number, quantity: number) {
-  const unitPrice = marketQuote(resource, now, management.marketSeed).sell
+  const unitPrice = marketQuote(resource, now, management.marketSeed, management.marketEvents).sell
   const { remaining } = standardFreight(management, resource, now)
   const standard = Math.min(remaining, quantity)
   const overflow = quantity - standard
   // Per-unit rounding keeps the payout independent of how players split orders.
-  const standardFee = Math.ceil(unitPrice * tuning.freight.standardBps / 10_000)
-  const overflowFee = Math.ceil(unitPrice * tuning.freight.overflowBps / 10_000)
+  const surcharge = eventModifiers(activeEconomicEvent(management.marketEvents, now), resource).freight
+  const standardFee = Math.ceil(unitPrice * tuning.freight.standardBps * (100 + surcharge) / 1_000_000)
+  const overflowFee = Math.ceil(unitPrice * tuning.freight.overflowBps * (100 + surcharge) / 1_000_000)
   const gross = unitPrice * quantity
   const fee = standardFee * standard + overflowFee * overflow
   return { gross, fee, net: gross - fee, overflow }

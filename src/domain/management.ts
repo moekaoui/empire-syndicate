@@ -1,3 +1,4 @@
+import type { EconomicEvent, LocalMarket } from './economicEvents'
 import { expansionPlots, starterPlots } from './empire'
 import type { PlotId } from './empire'
 import { tuning } from './tuning'
@@ -70,6 +71,8 @@ export interface Entry {
 
 export interface Management {
   marketSeed?: number
+  localMarket?: LocalMarket
+  marketEvents?: readonly EconomicEvent[]
   extraPlots: number
   openingOrders: Partial<Record<ResourceId, number>>
   landInvestments: number[]

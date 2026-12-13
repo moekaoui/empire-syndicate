@@ -6,7 +6,10 @@ import { financialSummary, transact } from './actions'
 import type { Action } from './actions'
 import { distress } from './banking'
 
-const start = 1_800_057_600_000
+import type { EconomicEvent } from '../domain/economicEvents'
+import { withMarketEvents, withoutMarketEvents } from './marketState'
+
+export const progressionStart = 1_800_057_600_000
 const checkpoints = [1, 3, 7, 14, 30, 90, 180, 365]
 const hour = 3_600_000
 
@@ -25,6 +28,8 @@ const profiles = {
 type Profile = typeof profiles[keyof typeof profiles]
 export interface ProgressionDriver {
   worldSeed?: number
+  eventsAt?: (at: number) => readonly EconomicEvent[]
+  trackDay?: (profile: string, day: number, netWorth: number) => void
   normalSale?: (state: Economy, id: ResourceId, at: number) => number
   infrastructure?: (state: Economy, at: number, reserve: number) => Economy
   credit?: (state: Economy) => number
@@ -70,6 +75,7 @@ function ruleOrders(state: Economy, at: number, manual: boolean, warehouse: numb
 }
 
 export function simulateProgression(lastDay: number, driver: ProgressionDriver = {}) {
+  const start = progressionStart
   const results = []
   for (const [name, profile] of Object.entries(profiles)) {
     let state = createEconomy(start)
@@ -87,6 +93,7 @@ export function simulateProgression(lastDay: number, driver: ProgressionDriver =
     function action(at: number, order: Action) { state = transact(state, at, order).state }
 
     function visit(at: number, initial = false) {
+      if (driver.eventsAt) state = withMarketEvents(withoutMarketEvents(state), driver.eventsAt(at))
       const result = transact(state, at, undefined, undefined, driver.worldSeed !== undefined)
       state = result.state
       placed += result.produced
@@ -160,6 +167,7 @@ export function simulateProgression(lastDay: number, driver: ProgressionDriver =
       if (maxHubDay === undefined && (driver.hubLevel?.(state) ?? 0) === 5) maxHubDay = day
       if (saturationDay === undefined && Object.values(state.buildings).length === profile.plan.length &&
           Object.values(state.buildings).every(building => building.level >= profile.upgrades)) saturationDay = day
+      driver.trackDay?.(name, day, financialSummary(state, previous).netWorth)
       if (!checkpoints.includes(day)) continue
       const worth = financialSummary(state, previous)
       results.push({

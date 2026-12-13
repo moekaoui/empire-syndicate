@@ -140,5 +140,9 @@ export function readManagement(
   }
   if (Object.keys(rules).length !== Object.keys(raw.rules).length ||
       Object.keys(origin).length !== Object.keys(raw.origin).length) return
-  return { ...counters, ...progression, landInvestments, shipments, openingOrders, allowGrid: raw.allowGrid, sites, rules, loan, ledger, origin }
+  const profile = readCounters(raw.localMarket, ['seed', 'startsAt'])
+  const localMarket = profile && profile.seed <= 0xffff_ffff ? profile : undefined
+  return { ...counters, ...progression, landInvestments, shipments, openingOrders, allowGrid: raw.allowGrid, sites, rules, loan, ledger, origin,
+    ...(localMarket && { localMarket }) }
+
 }

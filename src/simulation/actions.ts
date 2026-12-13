@@ -141,6 +141,8 @@ function apply(state: Economy, now: number, action: Action): string | undefined 
       reset.cashCents = recoveryCash
       inheritJournal(management, reset.management)
       if (management.marketSeed !== undefined) reset.management.marketSeed = management.marketSeed
+      if (management.localMarket) reset.management.localMarket = management.localMarket
+      if (management.marketEvents) reset.management.marketEvents = management.marketEvents
       reset.management.ledger = management.ledger
       reset.management.openingOrders = management.openingOrders
       reset.management.recoveries = management.recoveries + 1

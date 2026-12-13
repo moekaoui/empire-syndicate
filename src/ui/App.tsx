@@ -19,6 +19,11 @@ import { GameToast } from './GameToast'
 import { usePlayerPreferences } from './playerPreferences'
 import { isCapitalAction, PurchaseDialog } from './PurchaseDialog'
 import type { CapitalAction } from './PurchaseDialog'
+import { ExecutiveBriefing } from './ExecutiveBriefing'
+import { SyndicateJournal } from './SyndicateJournal'
+import { withMarketEvents } from '../simulation/marketState'
+import { activeEconomicEvent } from '../simulation/eventCalendar'
+import { eventRules } from '../domain/economicEvents'
 import { MarketPanel } from './MarketPanel'
 import { PlotDetails } from './PlotDetails'
 import { money } from './economyText'
@@ -34,6 +39,7 @@ const sections = [
   { name: 'Build', icon: '◇' },
   { name: 'Finance', icon: '≋' },
   { name: 'Ranks', icon: '♜' },
+  { name: 'Journal', icon: '▤' },
 ] as const
 
 type Section = (typeof sections)[number]['name']
@@ -51,13 +57,17 @@ export function App() {
 }
 
 type GameModel = Pick<ReturnType<typeof useEmpire>,
-  'empire' | 'status' | 'now' | 'dispatch' | 'feedback' | 'offline' | 'dismissOffline'>
+  'empire' | 'status' | 'now' | 'dispatch' | 'feedback' | 'offline' | 'dismissOffline' | 'market' | 'report'> &
+  Partial<Pick<ReturnType<typeof useEmpire>, 'enableMarket'>>
 
 export function Game({ model, competitive }: {
   model: GameModel
   competitive?: { netWorth: number; online: boolean; notice: ReactNode; ranks: ReactNode; marketNow: number }
 }) {
-  const { empire, status, now, dispatch: apply, feedback, offline, dismissOffline } = model
+  const { status, now, dispatch: apply, feedback, offline, dismissOffline } = model
+  const publication = model.market ?? { enabled: false, asOf: now, events: [] }
+  const empire = useMemo(() => withMarketEvents(model.empire, model.market?.events ?? []), [model.empire, model.market])
+  const activeEvent = activeEconomicEvent(model.market?.events, publication.asOf)
   const [section, setSection] = useState<Section>('Empire')
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
@@ -126,7 +136,7 @@ export function Game({ model, competitive }: {
         <div className="page-heading district-heading">
           <div>
             <p className="eyebrow">{section === 'Empire' ? 'INDUSTRIAL ESTATE' : 'ESTATE OPERATIONS'}</p>
-            <h1>{section === 'Empire' ? empire.name : section}</h1>
+            <h1>{section === 'Empire' ? empire.name : section === 'Journal' ? 'The Syndicate Journal' : section}</h1>
           </div>
           {section === 'Empire' && !editing && <button className="outline rename-button" type="button" onClick={() => {
             setDraft(empire.name)
@@ -162,6 +172,8 @@ export function Game({ model, competitive }: {
             <div><dt>Net worth</dt><dd>{money(competitive?.netWorth ?? financialSummary(empire, now).netWorth)}</dd></div>
             <div><dt>Warehouse</dt><dd>{storedUnits(empire.inventory)} <small>/ {storageCapacity} units</small></dd></div>
           </dl>
+
+          <ExecutiveBriefing empire={empire} report={model.report} now={now} market={() => navigate('Market')} />
 
           <div className="dashboard">
             <section className="panel map-panel" aria-labelledby="territory-title">
@@ -214,7 +226,15 @@ export function Game({ model, competitive }: {
           {competitive && <p className="panel cost-note competitive-debt">Offline production is capped at 24 hours. Loan installments and interest continue on calendar days while you are away.</p>}
         </>}
         {section === 'Finance' && <FinancePanel empire={empire} now={now} dispatch={dispatch} competitive={Boolean(competitive)} />}
-        {section === 'Market' && <MarketPanel empire={empire} now={competitive?.marketNow ?? now} dispatch={dispatch} />}
+        {section === 'Market' && <>
+          {activeEvent && <div className="panel market-news">
+            <p>{eventRules[activeEvent.kind].headline}</p>
+            <button className="outline" type="button" onClick={() => navigate('Journal')}>Read the Journal</button>
+          </div>}
+          <MarketPanel empire={empire} now={competitive?.marketNow ?? now} dispatch={dispatch} />
+        </>}
+        {section === 'Journal' && <SyndicateJournal publication={publication} seed={empire.management.marketSeed}
+          enable={status === 'saved' || status === 'new' ? model.enableMarket : undefined} />}
         {section === 'Build' && <BuildPanel empire={empire} dispatch={dispatch} showEmpire={() => navigate('Empire')} />}
         {section === 'Ranks' && (competitive?.ranks ?? (
           <section className="panel section-content">
