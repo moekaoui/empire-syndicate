@@ -1,3 +1,4 @@
+import { resolveTender } from './tenders'
 import type { EconomicEvent } from '../domain/economicEvents'
 import { withMarketEvents } from '../simulation/marketState'
 import { publishWorldMarket } from './worldMarket'
@@ -17,14 +18,15 @@ interface RankingEstate {
   cash: number
   settledAt: number
   snapshot: Economy | null
+  tenderWon?: boolean
 }
 
 type RankContext = Pick<WorldRanking, 'worldName' | 'capacity' | 'calculatedAt'>
 type RankSource = WorldRanking | (RankContext & { seed: number; ruleset: string; estates: RankingEstate[] })
 
 export function calculateStandings(estates: RankingEstate[], now: number, seed: number, events: readonly EconomicEvent[] = []) {
-  const players: RankedPlayer[] = estates.map(({ playerId, displayName, host, ...estate }) => {
-    const { state } = transact(withMarketEvents(readEstate({ ...estate, seed }), events), now, undefined, undefined, true)
+  const players: RankedPlayer[] = estates.map(({ playerId, displayName, host, tenderWon, ...estate }) => {
+    const { state } = transact(withMarketEvents(readEstate({ ...estate, seed }), events), now, undefined, undefined, true, tenderWon)
     const { netWorth, profit } = financialSummary(state, now)
     return {
       playerId, displayName, host, empireName: state.name, netWorth, profit, revenue: state.finance.revenue,
@@ -58,6 +60,15 @@ export async function loadRankings(pool: Pool, actor: string, world: string): Pr
     }
     const { estates, calculatedAt, worldName, capacity, seed, ruleset } = source
     if (ruleset !== '3.5') throw new Error('Unknown competitive ruleset')
+    const winners = new Map<number, string | null | undefined>()
+    for (const estate of estates) {
+      const pending = estate.snapshot?.management.procurement?.pending
+      if (!pending || pending.offer.closesAt > calculatedAt) continue
+      const round = pending.offer.round
+      if (!winners.has(round)) winners.set(round, await resolveTender(connection, actor, world, round))
+      const winner = winners.get(round)
+      if (winner) estate.tenderWon = estate.playerId === winner
+    }
     const players = calculateStandings(estates, calculatedAt, seed, publishWorldMarket(row.calendar, calculatedAt).events)
     const stored = await connection.query<{ history: RankSample[] }>(
       'select competitive_private.store_rankings($1,$2,$3,$4) as history',

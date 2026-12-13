@@ -1,3 +1,4 @@
+import { reservedUnits } from './procurement'
 import { legacyConstruction, tuning } from './tuning'
 import { createEmpire } from './empire'
 import type { Empire, PlotId } from './empire'
@@ -125,4 +126,8 @@ export function buildingInvestment(building: Building) {
 
 export function salvageValue(building: Building): number {
   return Math.floor(buildingInvestment(building) / 2)
+}
+
+export function warehouseUsed(state: Economy) {
+  return storedUnits(state.inventory) + reservedUnits(state.management.procurement)
 }

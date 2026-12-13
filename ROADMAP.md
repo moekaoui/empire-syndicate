@@ -10,7 +10,7 @@
 5. Player experience and corporate strategy
    - **5A. Visual identity and player experience:** illustrated industrial district, mobile interface, staged feedback, display and sound preferences, guided opening and browser performance checks.
    - **5B. Living economy and CEO briefings:** shared economic events, the Syndicate Journal and data-backed return briefings.
-   - **5C. Corporate contracts and competitive bidding.**
+   - **5C. Corporate contracts and competitive bidding:** optional NPC orders, sealed tenders, scheduled agreements, and corporate reputation.
    - **5D. Corporate identity and headquarters.**
    - **5E. Research and specialization.**
    - **5F. Corporate rivalries and weekly challenges.**

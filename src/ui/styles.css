@@ -473,3 +473,21 @@ h1 { font-size: clamp(2.35rem, 6vw, 4.1rem); line-height: .98; }
 @media (min-width: 900px) {
   .journal-grid { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
 }
+
+.game-shell .navigation:has(button:nth-child(7)) { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.procurement-desk, .procurement-list { display: grid; gap: 14px; }
+.procurement-summary { border-top: 2px solid var(--gold); }
+.procurement-summary dl, .procurement-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+.procurement-summary dl div { min-width: 80px; }
+.procurement-summary dd { margin: 4px 0 0; color: var(--gold); font-size: 1.3rem; font-weight: 700; }
+.procurement-desk label { display: grid; gap: 6px; max-width: 18rem; margin: 12px 0; }
+.procurement-desk input { min-height: 44px; width: 100%; }
+.procurement-actions button, .procurement-offer button { min-height: 44px; }
+.procurement-active progress { width: 100%; accent-color: var(--green); }
+.procurement-offer .purchase-cost { margin: 12px 0; }
+@media (min-width: 700px) {
+  .procurement-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 380px) {
+  .game-shell .navigation:has(button:nth-child(7)) button { font-size: .59rem; }
+}

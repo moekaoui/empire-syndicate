@@ -54,6 +54,7 @@ export function createCompetitiveHandler(env: NodeJS.ProcessEnv) {
   const appOrigin = readServiceOrigin(env.COMPETITIVE_WEB_ORIGIN)
   const database = env.COMPETITIVE_DATABASE_URL
   const poolSize = Number(env.COMPETITIVE_POOL_SIZE ?? 10)
+  const acceptsNew = env.COMPETITIVE_PROCUREMENT_ENABLED !== 'false'
   if (!authConfig || !appOrigin || !database || !Number.isInteger(poolSize) || poolSize < 1 || poolSize > 20) {
     throw new Error('Configure the database URL, Supabase URL and public key, origin and pool size. See ONLINE_SETUP.md.')
   }
@@ -91,11 +92,11 @@ export function createCompetitiveHandler(env: NodeJS.ProcessEnv) {
         throw new RequestError(401, 'Your session could not be verified. Sign in again.')
       }
       const actor = identity.data.user.id
-      if (command?.success) return json(response, 200, await runCommand(pool, actor, command.data))
+      if (command?.success) return json(response, 200, await runCommand(pool, actor, command.data, acceptsNew))
       if (world?.success) {
         const { worldId } = world.data
         if (path === '/v1/rankings') return json(response, 200, await loadRankings(pool, actor, worldId))
-        await runCommand(pool, actor, { worldId, requestId: worldId, action: null })
+        await runCommand(pool, actor, { worldId, requestId: worldId, action: null }, acceptsNew)
         return json(response, 200, await visitBriefing(pool, actor, worldId))
       }
     } catch (error) {

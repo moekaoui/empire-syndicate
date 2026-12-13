@@ -21,7 +21,10 @@ export function FinancePanel({ empire, now, dispatch, competitive }: { empire: E
         <div><dt>Cash-basis operating profit</dt><dd className={summary.profit < 0 ? 'loss' : undefined}>{money(summary.profit)}</dd></div>
       </dl>
       {summary.profit < 0 && <p className="finance-notice">
-        Cash-basis operating loss. Sales revenue is below purchases, freight, and operating costs. Unsold stock contributes to net worth.
+        Cash-basis operating loss. Sales revenue is below trading and operating expenses. Unsold stock contributes to net worth.
+      </p>}
+      {empire.management.procurement && <p className="finance-notice">
+        Net worth includes reserved inventory and refundable procurement bonds. Procurement bonds forfeited this estate run {money(empire.management.procurementLosses ?? 0)}.
       </p>}
       <section className="panel section-content finance-flow" aria-label="Operating performance chart">
         <h2>Operating performance</h2>

@@ -1,3 +1,4 @@
+import type { ProcurementState } from './procurement'
 import type { EconomicEvent, LocalMarket } from './economicEvents'
 import { expansionPlots, starterPlots } from './empire'
 import type { PlotId } from './empire'
@@ -60,7 +61,7 @@ export interface Rule extends TradeRule {
 
 export const defaultRule: TradeRule = { buyBelow: tuning.automation.defaultBuy, sellAbove: tuning.automation.defaultSell, dailyLimit: tuning.automation.defaultBudget, buyEnabled: false, sellEnabled: false }
 
-export const entryKinds = ['trade', 'freight', 'opening-order', 'operations', 'repair', 'capital', 'loan', 'principal', 'interest', 'recovery'] as const
+export const entryKinds = ['trade', 'freight', 'opening-order', 'operations', 'repair', 'capital', 'loan', 'principal', 'interest', 'recovery', 'bond'] as const
 export type EntryKind = (typeof entryKinds)[number]
 export interface Entry {
   at: number
@@ -70,6 +71,8 @@ export interface Entry {
 }
 
 export interface Management {
+  procurementLosses?: number
+  procurement?: ProcurementState
   marketSeed?: number
   localMarket?: LocalMarket
   marketEvents?: readonly EconomicEvent[]

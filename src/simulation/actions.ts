@@ -1,7 +1,7 @@
 import { expansionPlots, normalizeEmpireName } from '../domain/empire'
 import type { PlotId } from '../domain/empire'
 import {
-  buildingInvestment, businessIds, createEconomy, cycleMs, getBusiness, maxLevel, resourceIds, salvageValue, storedUnits,
+  buildingInvestment, businessIds, createEconomy, cycleMs, getBusiness, maxLevel, resourceIds, salvageValue, warehouseUsed,
   totalOperatingCost, upgradeCost,
 } from '../domain/economy'
 import type { BusinessId, Economy, ResourceId } from '../domain/economy'
@@ -10,6 +10,7 @@ import {
   staffingOptions, wageOptions,
 } from '../domain/management'
 import type { Entry, LoanTerm, Staffing, TradeRule, WageRate } from '../domain/management'
+import { defaultProcurement } from './procurement'
 import { distress, openLoan, payLoan } from './banking'
 import { entry, inheritJournal, journalEntries } from './ledger'
 import { inventoryLiquidation } from './freight'
@@ -121,7 +122,7 @@ function apply(state: Economy, now: number, action: Action): string | undefined 
         return 'Only the last purchased plot can be sold, and it must be vacant.'
       }
       const space = capacity(management.extraPlots - 1, management.hubLevel)
-      if (storedUnits(state.inventory) > space) return 'Free enough inventory space before selling this plot.'
+      if (warehouseUsed(state) > space) return 'Free enough inventory space before selling this plot.'
       const error = capital(state, now, Math.floor(cost / 2), 'salvage', `Sold land · ${last.name}`)
       if (error) return error
       management.extraPlots--
@@ -135,14 +136,17 @@ function apply(state: Economy, now: number, action: Action): string | undefined 
     }
     case 'recover': {
       if (!distress(state, now)) return 'The current estate is eligible to continue operating.'
+      defaultProcurement(state, now)
       const reset = createEconomy(now)
-      const cashChange = recoveryCash - state.cashCents
+      const pendingBond = management.procurement?.pending?.bond ?? 0
       reset.name = state.name
-      reset.cashCents = recoveryCash
+      reset.cashCents = Math.max(0, recoveryCash - pendingBond)
+      const cashChange = reset.cashCents - state.cashCents
       inheritJournal(management, reset.management)
       if (management.marketSeed !== undefined) reset.management.marketSeed = management.marketSeed
       if (management.localMarket) reset.management.localMarket = management.localMarket
       if (management.marketEvents) reset.management.marketEvents = management.marketEvents
+      if (management.procurement) reset.management.procurement = management.procurement
       reset.management.ledger = management.ledger
       reset.management.openingOrders = management.openingOrders
       reset.management.recoveries = management.recoveries + 1
@@ -215,8 +219,8 @@ function apply(state: Economy, now: number, action: Action): string | undefined 
   }
 }
 
-export function transact(state: Economy, now: number, action?: Action, journal?: Entry[], calendarDebt = false): Settlement & ActionResult {
-  const settlement = settle(state, now, journal, calendarDebt)
+export function transact(state: Economy, now: number, action?: Action, journal?: Entry[], calendarDebt = false, tenderWon?: boolean): Settlement & ActionResult {
+  const settlement = settle(state, now, journal, calendarDebt, tenderWon)
   if (!action || (action.kind === 'select' && settlement.state.selectedPlotId === action.plot)) return settlement
   const draft = structuredClone(settlement.state)
   draft.settledAt = Math.max(now, draft.settledAt)
@@ -230,13 +234,14 @@ export function transact(state: Economy, now: number, action?: Action, journal?:
 export function financialSummary(state: Economy, now: number) {
   const { finance, management } = state
   const operations = totalOperatingCost(finance)
-  const expenses = finance.purchases + operations + finance.freight
+  const expenses = finance.purchases + operations + finance.freight + (management.procurementLosses ?? 0)
   const profit = finance.revenue - expenses
   const assets = landValue(management) + Math.floor(management.hubInvestment / 2) + ownedPlots(management.extraPlots).reduce((sum, { id }) => {
     const building = state.buildings[id]
     return sum + (building ? salvageValue(building) : 0)
   }, 0)
-  const goods = inventoryLiquidation(state, now)
+  const goods = inventoryLiquidation(state, now, true)
   const debt = outstanding(management.loan)
-  return { operations, expenses, profit, assets, goods, debt, netWorth: state.cashCents + assets + goods - debt }
+  const bond = management.procurement?.active?.bond ?? management.procurement?.pending?.bond ?? 0
+  return { operations, expenses, profit, assets, goods, debt, netWorth: state.cashCents + assets + goods + bond - debt }
 }

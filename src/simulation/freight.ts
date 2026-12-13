@@ -1,3 +1,4 @@
+import { reservedUnits } from '../domain/procurement'
 import { resourceIds, resources } from '../domain/economy'
 import type { Economy, ResourceId } from '../domain/economy'
 import { dayMs, hub } from '../domain/management'
@@ -56,16 +57,18 @@ export function recordFreight(management: Management, resource: ResourceId, now:
 
 
 // Estimate a liquidation in plot-independent catalog order using one shared network budget.
-export function inventoryLiquidation(state: Economy, now: number) {
+export function inventoryLiquidation(state: Economy, now: number, includeEscrow = false) {
+  const procurement = state.management.procurement
+  const pledged = includeEscrow ? procurement?.active?.offer.resource : undefined
   const management = { ...state.management, shipments: {} }
   let total = 0
   for (const resource of resourceIds) {
-    if (!state.inventory[resource]) continue
+    const quantity = state.inventory[resource] + (resource === pledged ? reservedUnits(procurement) : 0)
+    if (!quantity) continue
     const shipment = state.management.shipments[resource]
     if (shipment && state.management.freightDay === Math.floor(now / dayMs)) {
       management.shipments = { ...management.shipments, [resource]: { ...shipment } }
     }
-    const quantity = state.inventory[resource]
     total += freightQuote(management, resource, now, quantity).net
     recordFreight(management, resource, now, quantity, false)
   }

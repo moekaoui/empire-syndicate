@@ -1,4 +1,4 @@
-import { getBusiness, resourceIds, storedUnits, totalOperatingCost } from '../domain/economy'
+import { getBusiness, resourceIds, storedUnits, totalOperatingCost, warehouseUsed } from '../domain/economy'
 import type { Building, Economy, Inventory } from '../domain/economy'
 import { plots } from '../domain/empire'
 import type { PlotId } from '../domain/empire'
@@ -44,7 +44,7 @@ export function inspectSite(state: Economy, building: Building, site: Site, now:
     const quantity = plan.inputs[resource] - state.inventory[resource]
     return quantity > 0 ? [{ resource, quantity }] : []
   })
-  const spaceNeeded = storedUnits(state.inventory) + plan.output - storedUnits(plan.inputs) - plan.localPower -
+  const spaceNeeded = warehouseUsed(state) + plan.output - storedUnits(plan.inputs) - plan.localPower -
     capacity(state.management.extraPlots, state.management.hubLevel)
   const product = plan.definition.output.resource
   const rule = state.management.rules[product]

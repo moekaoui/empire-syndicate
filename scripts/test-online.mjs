@@ -593,6 +593,141 @@ test('online foundation with real Auth, REST and PostgreSQL', { timeout: 180_000
       )::int;`), '0')
     })
 
+    await t.test('settles contracts atomically and isolates reserved and NPC-purchased goods', async () => {
+      const world = (await createWorld(host, 'Procurement warehouse', 1)).world_id
+      const built = await execute(host, world, { kind: 'construct', plot: 'north-yard', business: 'logging' })
+      const offer = built.procurement.offers.find(row => row.id.endsWith('-logs'))
+      assert.ok(offer)
+      const offerId = offer.id
+      const accepted = await Promise.all([
+        execute(host, world, { kind: 'contract-accept', offerId }),
+        execute(host, world, { kind: 'contract-accept', offerId }),
+      ])
+      assert.equal(accepted.filter(row => !row.error).length, 1)
+      assert.equal(accepted.filter(row => row.error).length, 1)
+      assert.ok((await execute(host, world, { kind: 'buy', resource: 'logs', quantity: 50 })).empire.inventory.logs >= 50)
+      const reserve = { kind: 'contract-reserve', offerId, quantity: offer.units }
+      assert.match((await execute(host, world, reserve)).error, /own sites/)
+      const state = (await execute(host, world)).empire
+      state.buildings['north-yard'].paused = true
+      state.inventory.logs += offer.units
+      state.management.origin.logs = { 'north-yard': offer.units }
+      fixture(world, host, state)
+      assert.equal((await execute(host, world, reserve)).empire.inventory.logs, 50)
+      assert.ok((await execute(host, world, { kind: 'sell', resource: 'logs', quantity: 51 })).error)
+      assert.equal((await execute(host, world, { kind: 'contract-deliver', offerId, quantity: 8 })).empire.finance.revenue, 0)
+      const shipment = { kind: 'contract-deliver', offerId, quantity: offer.units - 8 }
+      const receipt = randomUUID()
+      const paid = await Promise.all([execute(host, world, shipment, receipt), execute(host, world, shipment, receipt)])
+      assert.deepEqual(paid[0], paid[1])
+      assert.equal(paid[0].empire.finance.revenue, offer.unitCents * offer.units)
+      assert.equal(paid[0].empire.management.procurement.reputation, 2)
+      assert.ok((await execute(host, world, shipment)).error)
+      assert.equal(sql(`select count(*) from competitive_private.financial_events
+        where ${dig(world, host)} and kind = 'trade' and amount_cents > 0;`), '1')
+      assert.equal((await command(outsider, world, { kind: 'contract-accept', offerId })).status, 403)
+      assert.equal((await command(host, world, { kind: 'contract-deliver', offerId, quantity: 1, dueAt: 0 })).status, 400)
+    })
+
+    await t.test('keeps sealed prices private, applies one award and refunds the unsuccessful bid', async () => {
+      const world = await createWorld(host, 'Procurement tender race', 2)
+      assert.equal((await join(member, world.invite_code)).data, world.world_id)
+      const id = world.world_id
+      const offer = (await execute(host, id)).procurement.offers.find(row => row.kind === 'tender')
+      const producers = { lumber: 'sawmill', steel: 'steelMill', food: 'foodPlant', energy: 'powerPlant', ironOre: 'ironMine', coal: 'coalMine' }
+      for (const bidder of [host, member]) {
+        assert.equal((await execute(bidder, id, { kind: 'construct', plot: 'north-yard', business: producers[offer.resource] })).error, undefined)
+      }
+      const low = offer.minimumBid + 3
+      const high = offer.minimumBid + 7
+      const bid = unitCents => ({ kind: 'contract-bid', offerId: offer.id, unitCents })
+      assert.match((await execute(member, id, bid(1))).error, /bid range/)
+      const [first, second] = await Promise.all([execute(host, id, bid(high)), execute(member, id, bid(low))])
+      assert.equal(first.empire.management.procurement.pending.unitCents, high)
+      assert.equal(second.empire.management.procurement.pending.unitCents, low)
+      assert.equal(first.empire.management.procurement.active, undefined)
+      assert.equal(second.empire.management.procurement.active, undefined)
+      assert.equal(first.procurement.tenderOutcome, undefined)
+      assert.equal(second.procurement.tenderOutcome, undefined)
+      assert.equal(sql(`select (
+        has_table_privilege('authenticated', 'competitive_private.sealed_bids', 'select') or
+        has_table_privilege('competitive_engine', 'competitive_private.sealed_bids', 'select') or
+        has_function_privilege('authenticated', 'competitive_private.resolve_sealed_tender(uuid,uuid,bigint)', 'execute')
+      )::int;`), '0')
+      assert.match((await execute(host, id, bid(low))).error, /one procurement/)
+      const cutoff = Date.now() - 60_000
+      sql(`update competitive_private.tender_rounds set closes_at = to_timestamp(${cutoff}/1000.0)
+        where world_id = '${id}' and round_number = ${offer.round};`)
+      for (const [account, prior] of [[host, first], [member, second]]) {
+        const state = prior.empire
+        state.buildings['north-yard'].paused = true
+        state.management.procurement.pending.offer.closesAt = cutoff
+        fixture(id, account, state)
+      }
+      const [lost, winner] = await Promise.all([execute(host, id), execute(member, id)])
+      assert.equal(lost.empire.cashCents, first.empire.cashCents + first.empire.management.procurement.pending.bond)
+      assert.equal(winner.empire.management.procurement.active.unitCents, low)
+      assert.equal(winner.empire.management.procurement.active.opensAt, cutoff)
+      assert.equal((await execute(host, id)).empire.cashCents, lost.empire.cashCents)
+      assert.equal(sql(`select winner from competitive_private.tender_rounds where world_id = '${id}';`), member.id)
+    })
+
+    await t.test('breaks equal sealed prices by reputation and equal reputations by the private deterministic draw', async () => {
+      const world = await createWorld(host, 'Procurement ties', 3)
+      const id = world.world_id
+      for (const bidder of [member, outsider]) assert.equal((await join(bidder, world.invite_code)).data, id)
+      const offer = (await execute(host, id)).procurement.offers.find(row => row.kind === 'tender')
+      const producers = { lumber: 'sawmill', steel: 'steelMill', food: 'foodPlant', energy: 'powerPlant', ironOre: 'ironMine', coal: 'coalMine' }
+      for (const [index, bidder] of [host, member, outsider].entries()) {
+        const { empire } = await execute(bidder, id, { kind: 'construct', plot: 'north-yard', business: producers[offer.resource] })
+        empire.management.procurement = { reputation: index ? 5 : 1, completed: 0, defaults: 0, forfeited: 0, usedRound: -1 }
+        fixture(id, bidder, empire)
+      }
+      const bid = { kind: 'contract-bid', offerId: offer.id, unitCents: offer.unitCents }
+      const participants = [host, member, outsider]
+      const bids = await Promise.all(participants.map(bidder => execute(bidder, id, bid)))
+      assert.ok(bids.every(row => row.empire.management.procurement.pending))
+      const tie = sql(`select player_id from competitive_private.sealed_bids
+        where world_id = '${id}' and reputation = 5 order by tie_key, player_id limit 1;`)
+      const cutoff = Date.now() - 60_000
+      sql(`update competitive_private.tender_rounds set closes_at = to_timestamp(${cutoff}/1000.0) where world_id = '${id}';`)
+      for (const [index, bidder] of participants.entries()) {
+        const state = bids[index].empire
+        state.management.procurement.pending.offer.closesAt = cutoff
+        fixture(id, bidder, state)
+      }
+      const results = await Promise.all(participants.map(account => execute(account, id)))
+      assert.equal(results.filter(row => row.empire.management.procurement.active).length, 1)
+      assert.equal(participants[results.findIndex(row => row.empire.management.procurement.active)].id, tie)
+    })
+
+    await t.test('uses historical recurring deadlines and prevents duplicate offline shipments and penalties', async () => {
+      const id = (await createWorld(host, 'Offline standing agreement', 1)).world_id
+      const offer = (await execute(host, id)).procurement.offers.find(row => row.kind === 'recurring')
+      const producer = offer.resource === 'logs' ? 'logging' : 'farm'
+      const offerId = offer.id
+      await execute(host, id, { kind: 'construct', plot: 'north-yard', business: producer })
+      const accepted = await execute(host, id, { kind: 'contract-accept', offerId })
+      const state = accepted.empire
+      const fiveDays = 5 * 86_400_000
+      state.settledAt -= fiveDays
+      state.buildings['north-yard'].paused = true
+      state.management.procurement.active.opensAt -= fiveDays
+      state.management.procurement.active.dueAt -= fiveDays
+      state.management.procurement.active.reserved = { 'north-yard': offer.units }
+      fixture(id, host, state)
+      const returns = await Promise.all([execute(host, id), execute(host, id)])
+      for (const result of returns) {
+        assert.equal(result.empire.finance.revenue, offer.units * offer.unitCents)
+        assert.equal(result.empire.management.procurement.defaults, 1)
+        assert.equal(result.empire.management.procurement.active, undefined)
+      }
+      const ledger = sql(`select string_agg(kind, ',' order by occurred_at, kind)
+        from competitive_private.financial_events where ${dig(id, host)} and
+        description in ('Paid contract tranche · Standing supply agreement','Procurement performance bond forfeited');`)
+      assert.equal(ledger, 'trade,capital')
+    })
+
     await t.test('settles a fully expanded estate through the real database within the performance budget', async context => {
       const world = (await createWorld(host, 'Settlement benchmark', 1)).world_id
       const initial = await execute(host, world)

@@ -1,5 +1,5 @@
 import type { Economy, ResourceId } from '../domain/economy'
-import { resourceIds, resources, storedUnits } from '../domain/economy'
+import { resourceIds, resources, warehouseUsed } from '../domain/economy'
 import { capacity, dayMs } from '../domain/management'
 import { entry, takeInventory } from './ledger'
 import { recordOpeningOrder } from './openingOrders'
@@ -19,7 +19,7 @@ export function trade(
   const total = quote * quantity
   const finance = state.finance
   if (kind === 'buy') {
-    if (quantity > capacity(state.management.extraPlots, state.management.hubLevel) - storedUnits(state.inventory)) return 'There is insufficient warehouse space.'
+    if (quantity > capacity(state.management.extraPlots, state.management.hubLevel) - warehouseUsed(state)) return 'There is insufficient warehouse space.'
     if (total > state.cashCents) return 'Insufficient cash for this transaction.'
     if (!Number.isSafeInteger(finance.purchases + total)) return 'This transaction would exceed the accounting limit.'
     state.cashCents -= total
@@ -64,7 +64,7 @@ export function runAutomation(state: Economy, now: number) {
     const price = marketQuote(resource, now, management.marketSeed, management.marketEvents).buy
     const quantity = Math.min(
       rule.buyBelow - state.inventory[resource],
-      capacity(management.extraPlots, management.hubLevel) - storedUnits(state.inventory),
+      capacity(management.extraPlots, management.hubLevel) - warehouseUsed(state),
       Math.floor((rule.dailyLimit - rule.spent) / price),
       Math.floor((state.cashCents - management.cashReserve) / price),
     )

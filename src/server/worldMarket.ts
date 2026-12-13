@@ -4,6 +4,7 @@ import { marketPublication } from '../simulation/eventCalendar'
 export interface WorldMarket {
   secret: string
   startsAt: number | null
+  procurementAt?: number
 }
 
 export function competitiveEventDraw(secret: string) {
