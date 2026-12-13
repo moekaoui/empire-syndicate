@@ -62,5 +62,5 @@ describe('scheduled progression', () => {
       expect(competitive.every(row => Number.isFinite(row.worth) && row.cash >= 0)).toBe(true)
       writeFileSync(competitivePath, JSON.stringify(competitive, null, 2))
     }
-  }, 240_000)
+  }, process.env.EMPIRE_PROGRESSION_REPORT || process.env.EMPIRE_COMPETITIVE_PROGRESSION_REPORT ? 480_000 : 240_000)
 })
