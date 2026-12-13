@@ -246,6 +246,12 @@ export type Database = {
                     "invite_code": string;
                 }[];
             };
+            "revoke_world_invite": {
+                Args: {
+                    "p_world_id": string;
+                };
+                Returns: undefined;
+            };
             "save_player_profile": {
                 Args: {
                     "p_display_name": string;
@@ -261,6 +267,14 @@ export type Database = {
                     isOneToOne: true;
                     isSetofReturn: false;
                 };
+            };
+            "update_world_settings": {
+                Args: {
+                    "p_capacity": number;
+                    "p_name": string;
+                    "p_world_id": string;
+                };
+                Returns: undefined;
             };
         };
         Enums: {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
+import { createHmac, randomUUID } from 'node:crypto'
 import { Buffer } from 'node:buffer'
 import { performance } from 'node:perf_hooks'
 import { env } from 'node:process'
@@ -83,7 +83,7 @@ async function createAccount(index) {
   const { data, error } = await apiClient.rpc('save_player_profile', { p_display_name: `Tester ${index}` })
   assert.equal(error?.code, undefined, 'Saving the authenticated profile failed.')
   assert.equal(data.id, login.data.user.id)
-  return { id: data.id, api: apiClient, token: login.data.session.access_token }
+  return { id: data.id, api: apiClient, token: login.data.session.access_token, email, password }
 }
 
 async function createWorld(account, name, capacity) {
@@ -120,6 +120,7 @@ test('online foundation with real Auth, REST and PostgreSQL', { timeout: 180_000
       commit;`)
   })
   const [host, member, outsider] = await Promise.all([0, 1, 2].map(createAccount))
+  let fullWorld
 
   await t.test('isolates profiles and private worlds, creates independent starter empires', async () => {
     const changed = await host.api.rpc('save_player_profile', { p_display_name: '  Verified Host  ' })
@@ -231,6 +232,12 @@ test('online foundation with real Auth, REST and PostgreSQL', { timeout: 180_000
     }
     const crowded = await createWorld(host, 'Capacity test', 20)
     const attempts = await Promise.all(accounts.map(account => join(account, crowded.invite_code)))
+    fullWorld = {
+      id: crowded.world_id,
+      invitation: crowded.invite_code,
+      members: [host, ...accounts.filter((_, index) => attempts[index].data === crowded.world_id)],
+      excluded: accounts.find((_, index) => attempts[index].error),
+    }
     assert.equal(attempts.filter(result => result.data === crowded.world_id).length, 19)
     assert.equal(attempts.filter(result => result.error?.message === 'This world is full.').length, 2)
     const counts = sql(`select
@@ -378,6 +385,144 @@ test('online foundation with real Auth, REST and PostgreSQL', { timeout: 180_000
       assert.equal((await execute(host, world)).empire.cashCents, 794_000)
 
     })
+    await t.test('ranks 20 authenticated players at one cutoff without settling their saved estates', async context => {
+      const { id: world, members, excluded } = fullWorld
+      assert.equal(members.length, 20)
+      const hostBefore = await execute(host, world)
+      async function standings(account, worldId = world, extra = {}) {
+        const response = await globalThis.fetch(`${economyAddress}/v1/rankings`, {
+          method: 'POST',
+          headers: { ...(account && { Authorization: `Bearer ${account.token}` }), 'Content-Type': 'application/json' },
+          body: JSON.stringify({ worldId, ...extra }),
+        })
+        return { status: response.status, body: await response.json() }
+      }
+      const bench = async actions => {
+        const start = performance.now()
+        const results = await Promise.all(actions.map(async ([account, order]) => {
+          const beginning = performance.now()
+          const result = await execute(account, world, order)
+          assert.equal(result.error, undefined)
+          return { result, duration: performance.now() - beginning }
+        }))
+        const elapsed = performance.now() - start
+        const latencies = results.map(result => result.duration).sort((a, b) => a - b)
+        return { results, elapsed, p95: latencies[Math.ceil(latencies.length * 0.95) - 1] }
+      }
+      assert.equal((await standings(null)).status, 401)
+      assert.equal((await standings(excluded)).status, 403)
+      assert.equal((await standings(host, world, { timestamp: 0 })).status, 400)
+      const secret = env.SUPABASE_TEST_JWT_SECRET
+      if (secret) {
+        const [header, payload] = host.token.split('.')
+        const jwt = JSON.parse(Buffer.from(payload, 'base64url'))
+        assert.equal(JSON.parse(Buffer.from(header, 'base64url')).alg, 'HS256')
+        jwt.exp = Math.floor(Date.now() / 1000) - 120
+        const signingInput = `${header}.${Buffer.from(JSON.stringify(jwt)).toString('base64url')}`
+        const token = `${signingInput}.${createHmac('sha256', secret).update(signingInput).digest('base64url')}`
+        assert.equal((await standings({ token })).status, 401)
+        assert.equal((await command({ token }, world)).status, 401)
+      }
+
+      const buys = await bench(members.map(account => [account, { kind: 'buy', quantity: 1, resource: 'logs' }]))
+      const priceEpochs = new Map()
+      for (const { result } of buys.results) {
+        const epoch = Math.floor(result.now / 300_000)
+        const price = starterCash - result.empire.cashCents
+        if (priceEpochs.has(epoch)) assert.equal(price, priceEpochs.get(epoch))
+        priceEpochs.set(epoch, price)
+        assert.equal(result.empire.management.marketSeed, hostBefore.empire.management.marketSeed)
+      }
+      const builds = await bench(members.map((account, index) => [account, {
+        kind: 'construct', plot: 'north-yard', business: index % 2 ? 'farm' : 'logging',
+      }]))
+      context.diagnostic(`20 simultaneous purchases: ${buys.elapsed.toFixed(1)} ms total, ${buys.p95.toFixed(1)} ms p95`)
+      context.diagnostic(`20 simultaneous builds: ${builds.elapsed.toFixed(1)} ms total, ${builds.p95.toFixed(1)} ms p95`)
+
+      const otherDevice = client()
+      const login = await otherDevice.auth.signInWithPassword({ email: host.email, password: host.password })
+      assert.ok(login.data.session)
+      const device = await execute({ token: login.data.session.access_token }, world)
+      assert.equal(device.revision, builds.results[0].result.revision)
+      assert.deepEqual(device.empire, builds.results[0].result.empire)
+
+      const inactive = members[1]
+      const inactiveEstate = builds.results[1].result.empire
+      inactiveEstate.settledAt -= 3 * 86_400_000
+      inactiveEstate.buildings['north-yard'].nextCycleAt = inactiveEstate.settledAt + 90_000
+      inactiveEstate.finance.revenue = 500_000
+      fixture(world, inactive, inactiveEstate)
+      const inactiveRevision = builds.results[1].result.revision
+
+      const begin = performance.now()
+      const { status, body: cold } = await standings(host)
+      const coldMs = performance.now() - begin
+      assert.equal(status, 200, cold.error)
+      assert.equal(cold.players.length, 20)
+      assert.equal(cold.capacity, 20)
+      assert.equal(cold.history.length, 1)
+      assert.equal(cold.history[0].at, cold.calculatedAt)
+      const inactiveRank = cold.players.find(row => row.playerId === inactive.id)
+      assert.equal(inactiveRank.ranks.revenue, 1)
+      assert.equal(inactiveRank.revenue, 500_000)
+      assert.equal(inactiveRank.size, 1)
+      assert.notEqual(inactiveRank.netWorth, builds.results[1].result.netWorth)
+      assert.ok(cold.players.every(row => Object.keys(row).sort().join() ===
+        'displayName,empireName,host,netWorth,playerId,plots,profit,ranks,revenue,size'))
+      const startedWarm = performance.now()
+      const warm = await Promise.all(members.map(account => standings(account)))
+      const warmMs = performance.now() - startedWarm
+      assert.ok(warm.every(result => result.status === 200 && result.body.calculatedAt === cold.calculatedAt))
+      assert.deepEqual(warm[1].body.players, cold.players)
+      assert.equal(warm[1].body.history[0].revenue, inactiveRank.revenue)
+      assert.equal(cold.history[0].revenue, 0)
+      const where = dig(world, inactive)
+      assert.equal(sql(`select state_version from public.competitive_empires where ${where};`), inactiveRevision)
+      const settled = await execute(inactive, world)
+      assert.equal(settled.offline.produced + settled.offline.skipped, 960)
+      assert.equal(settled.offline.capped, true)
+      assert.equal(settled.empire.finance.revenue, inactiveRank.revenue)
+      assert.ok(coldMs < 5000 && warmMs < 5000)
+      context.diagnostic(`20-member ranking with offline catch-up preview: ${coldMs.toFixed(1)} ms cold, ${warmMs.toFixed(1)} ms for 20 concurrent cached reads`)
+
+      sql(`begin;
+        update competitive_private.world_rankings set calculated_at = clock_timestamp() - interval '61 seconds' where world_id = '${world}';
+        insert into competitive_private.rank_history
+          (world_id, player_id, sample_day, calculated_at, net_worth, operating_profit, revenue)
+        values ('${world}', '${host.id}', (clock_timestamp() at time zone 'UTC')::date - 1,
+          clock_timestamp() - interval '1 day', 2500000, 0, 0);
+        commit;`)
+      const mixedStart = performance.now()
+      const [orders, during] = await Promise.all([
+        bench(members.map(account => [account, { kind: 'buy', quantity: 1, resource: 'coal' }])),
+        Promise.all(members.slice(0, 5).map(account => standings(account))),
+      ])
+      const mixed = performance.now() - mixedStart
+      const rebuilt = during[0].body
+      assert.ok(rebuilt.calculatedAt > cold.calculatedAt)
+      assert.ok(during.every(result => result.status === 200 && result.body.calculatedAt === rebuilt.calculatedAt))
+      assert.deepEqual(during.map(result => result.body.history.length), [2, 1, 1, 1, 1])
+      assert.ok(orders.results.every(({ result }) => result.empire.inventory.coal === 1))
+      assert.ok(mixed < 5000)
+      context.diagnostic(`20 purchases and 5 concurrent rank reads after cache expiry: ${mixed.toFixed(1)} ms total, ${orders.p95.toFixed(1)} ms action p95`)
+
+      const memberClient = inactive.api
+      assert.equal((await memberClient.rpc('update_world_settings', { p_world_id: world, p_name: 'Steal', p_capacity: 20 })).error.code, '42501')
+      assert.equal((await memberClient.rpc('revoke_world_invite', { p_world_id: world })).error.code, '42501')
+      assert.equal((await host.api.rpc('update_world_settings', { p_world_id: world, p_name: 'Full', p_capacity: 19 })).error.code, '22023')
+      assert.equal((await host.api.rpc('update_world_settings', { p_world_id: world, p_name: 'Full world renamed', p_capacity: 20 })).error, null)
+      assert.equal((await standings(inactive)).body.worldName, 'Full world renamed')
+      assert.equal((await host.api.rpc('revoke_world_invite', { p_world_id: world })).error, null)
+      assert.equal((await join(inactive, fullWorld.invitation)).error.code, '22023')
+      assert.equal((await standings(inactive)).status, 200)
+      assert.equal(sql(`select (
+        has_table_privilege('authenticated', 'competitive_private.rank_history', 'select') or
+        has_function_privilege('authenticated', 'competitive_private.lock_rankings(uuid,uuid)', 'execute') or
+        has_function_privilege('authenticated', 'competitive_private.store_rankings(uuid,uuid,bigint,jsonb)', 'execute') or
+        has_table_privilege('competitive_engine', 'competitive_private.rank_history', 'insert')
+      )::int;`), '0')
+    })
+
     await t.test('settles a fully expanded estate through the real database within the performance budget', async context => {
       const world = (await createWorld(host, 'Settlement benchmark', 1)).world_id
       const initial = await execute(host, world)

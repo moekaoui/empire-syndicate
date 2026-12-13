@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Game } from '../ui/App'
 import type { Action } from '../simulation/actions'
+import { sendCompetitive } from './competitiveRequest'
+import { WorldRankings } from './WorldRankings'
 import type { OnlineClient } from './client'
 import type { CompetitiveIntent, CompetitiveResponse } from './economyProtocol'
 
@@ -19,7 +21,8 @@ export function CompetitiveGame({ client, origin, player, world }: {
   const key = `empire-command:${player}:${world}`
   const pending = useRef<CompetitiveIntent | undefined>(undefined)
   const busy = useRef(false)
-  const [snapshot, setSnapshot] = useState<CompetitiveResponse>()
+  const [snapshot, setSnapshot] = useState<(CompetitiveResponse & { receivedAt: number })>()
+  const [tick, setTick] = useState(0)
   const [offline, setOffline] = useState<CompetitiveResponse['offline']>()
   const [feedback, setFeedback] = useState<{ error: boolean; text: string }>()
   const [connection, setConnection] = useState('')
@@ -49,17 +52,7 @@ export function CompetitiveGame({ client, origin, player, world }: {
     const intent = pending.current ?? { requestId: crypto.randomUUID(), action: action ?? null }
     if (action) savePending(intent)
     try {
-      const { data: { session } } = await client.auth.getSession()
-      if (session?.user.id !== player) throw new Error('Sign in again and retry the outstanding request.')
-      const send = (token: string) => fetch(`${origin}/v1/economy`, {
-        method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ worldId: world, ...intent }), signal: AbortSignal.timeout(20000),
-      })
-      let response = await send(session.access_token)
-      if (response.status === 401) {
-        const { data: { session: renewed } } = await client.auth.refreshSession()
-        if (renewed?.user.id === player) response = await send(renewed.access_token)
-      }
+      const response = await sendCompetitive(client, player, `${origin}/v1/economy`, { worldId: world, ...intent })
       if (!response.ok) {
         const failure: { error?: string } = await response.json()
         if ([400, 409, 413].includes(response.status)) {
@@ -74,15 +67,31 @@ export function CompetitiveGame({ client, origin, player, world }: {
       }
       const data: CompetitiveResponse = await response.json()
       if (!data.empire || typeof data.revision !== 'string') throw new Error('Invalid economy response')
-      setSnapshot(previous => previous && (BigInt(previous.revision) > BigInt(data.revision) ||
-        (previous.revision === data.revision && previous.now > data.now)) ? previous : data)
-      if (data.offline) setOffline(data.offline)
-      if (intent.action) {
-        savePending()
-        setFeedback(data.error ? { error: true, text: data.error } :
-          success ? { error: false, text: success } : action ? undefined : { error: false, text: 'Outstanding action confirmed.' })
+      function showSnapshot(snapshot: CompetitiveResponse) {
+        const receivedAt = performance.now()
+        setSnapshot(previous => previous && (BigInt(previous.revision) > BigInt(snapshot.revision) ||
+          (previous.revision === snapshot.revision && previous.now > snapshot.now)) ? previous : { ...snapshot, receivedAt })
       }
+      showSnapshot(data)
+      if (data.offline) setOffline(data.offline)
+      if (intent.action) savePending()
       setConnection('')
+      if (intent.action && !action) {
+        // The receipt can predate actions from another device.
+        try {
+          const current = await sendCompetitive(client, player, `${origin}/v1/economy`, {
+            worldId: world, requestId: crypto.randomUUID(), action: null,
+          })
+          if (!current.ok) throw new Error('Estate refresh failed')
+          const live: CompetitiveResponse = await current.json()
+          showSnapshot(live)
+          if (live.offline) setOffline(live.offline)
+        } catch {
+          setConnection('The action was confirmed. Reconnect to refresh your estate.')
+        }
+      }
+      if (intent.action) setFeedback(data.error ? { error: true, text: data.error } :
+        success ? { error: false, text: success } : action ? undefined : { error: false, text: 'Outstanding action confirmed.' })
       return !data.error
     } catch {
       setConnection('The estate could not be reached or your session could not be verified.')
@@ -100,9 +109,11 @@ export function CompetitiveGame({ client, origin, player, world }: {
     if (!pending.current && previous) savePending(previous)
     refresh()
     const interval = window.setInterval(refresh, 15_000)
+    const clock = window.setInterval(() => setTick(performance.now()), 1000)
     document.addEventListener('visibilitychange', refresh)
     return () => {
       window.clearInterval(interval)
+      window.clearInterval(clock)
       document.removeEventListener('visibilitychange', refresh)
     }
   }, [key, request, savePending])
@@ -123,5 +134,9 @@ export function CompetitiveGame({ client, origin, player, world }: {
   return <Game model={{
     empire: snapshot.empire, now: snapshot.now, status: 'saved', dispatch: request,
     feedback, offline, dismissOffline: () => setOffline(undefined),
-  }} competitive={{ netWorth: snapshot.netWorth, online: !connection, notice: retry }} />
+  }} competitive={{
+    netWorth: snapshot.netWorth, online: !connection, notice: retry,
+    marketNow: snapshot.now + Math.max(0, Math.floor(tick - snapshot.receivedAt)),
+    ranks: <WorldRankings client={client} origin={origin} player={player} world={world} />,
+  }} />
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
 import { economyOrigin } from './competitiveConfig'
 import { plots as mapPlots } from '../domain/empire'
 import { money } from '../ui/economyText'
@@ -14,16 +15,19 @@ interface WorldData {
   plots: string[]
 }
 
-export function WorldDetail({ client, world, player, invitation, updateInvitation }: {
+export function WorldDetail({ client, world, player, invitation, updateInvitation, clearInvitation, updateWorld }: {
   client: OnlineClient
   world: World
   player: string
   invitation?: Invitation
   updateInvitation: (invite: Invitation) => void
+  clearInvitation: (id: string) => void
+  updateWorld: (world: World) => void
 }) {
   const [details, setDetails] = useState<WorldData>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState('')
   const [copiedCode, setCopiedCode] = useState('')
   const [refresh, setRefresh] = useState(0)
   const id = world.id
@@ -54,10 +58,53 @@ export function WorldDetail({ client, world, player, invitation, updateInvitatio
     if (busy) return
     setBusy(true)
     setError('')
+    setNotice('')
     try {
       const { data, error } = await client.rpc('regenerate_world_invite', { p_world_id: id }).single()
       if (error || !data) setError(error?.message ?? 'The invitation could not be regenerated.')
       else updateInvitation({ world_id: id, ...data })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function saveSettings(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy) return
+    const form = new FormData(event.currentTarget)
+    const name = String(form.get('name')).trim()
+    const capacity = Number(form.get('capacity'))
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const { error } = await client.rpc('update_world_settings', { p_world_id: id, p_name: name, p_capacity: capacity })
+      if (error) setError(error.message)
+      else {
+        updateWorld({ ...world, name, capacity })
+        setNotice('World settings saved.')
+      }
+    } catch {
+      setError('World settings could not be reached. Refresh details and try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function revokeInvite() {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const { error } = await client.rpc('revoke_world_invite', { p_world_id: id })
+      if (error) setError(error.message)
+      else {
+        clearInvitation(id)
+        setNotice('Invitation revoked. Current members keep their access.')
+      }
+    } catch {
+      setError('The invitation could not be reached. Try again.')
     } finally {
       setBusy(false)
     }
@@ -70,6 +117,7 @@ export function WorldDetail({ client, world, player, invitation, updateInvitatio
         <button type="button" className="outline" onClick={() => { setError(''); setRefresh(current => current + 1) }}>Refresh details</button>
       </header>
       {error && <p className="cost-note" role="alert">{error}</p>}
+      {notice && <p role="status">{notice}</p>}
       {details ? (
         <>
           <dl className="stats">
@@ -86,7 +134,14 @@ export function WorldDetail({ client, world, player, invitation, updateInvitatio
         </>
       ) : !error && <p role="status">Loading your world…</p>}
       {world.owner_id === player && (
-        <section className="invite-panel" aria-label="World invitation">
+        <section className="invite-panel" aria-label="Host management">
+          <h3>World settings</h3>
+          <form key={`${world.name}:${world.capacity}`} className="management-form" onSubmit={event => void saveSettings(event)}>
+            <label>Rename world <input name="name" maxLength={60} defaultValue={world.name} required /></label>
+            <label>World capacity <input name="capacity" type="number" min={details?.players ?? 1} max={20}
+              step={1} defaultValue={world.capacity} required /></label>
+            <button className="outline" type="submit" disabled={busy}>Save world settings</button>
+          </form>
           <h3>World invitation</h3>
           {invitation && (
             <>
@@ -104,6 +159,7 @@ export function WorldDetail({ client, world, player, invitation, updateInvitatio
           )}
           <p>Regenerating issues a new seven-day code and immediately revokes the previous code.</p>
           <button type="button" className="outline" disabled={busy} onClick={() => void rotate()}>Regenerate invitation</button>
+          <button type="button" className="outline" disabled={busy} onClick={() => void revokeInvite()}>Revoke invitation</button>
         </section>
       )}
     </section>
