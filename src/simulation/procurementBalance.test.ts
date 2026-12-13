@@ -165,4 +165,4 @@ it('compares procurement strategies in seeded worlds, including the approved 20-
     expect(Math.abs(procurement.snapshots.at(-1)!.worth / before - 1)).toBeLessThan(.15)
   }
   expect(results.some(row => row.procurement.players.some(player => player.completed > 0))).toBe(true)
-}, 600_000)
+}, process.env.EMPIRE_PROCUREMENT_REPORT ? 1_200_000 : 60_000)

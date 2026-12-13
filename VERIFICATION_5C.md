@@ -34,6 +34,8 @@ Milestone 5B was reviewed and merged in [PR #9](https://github.com/moekaoui/empi
 | `npm run test:online` | 16 tests passed using real local Supabase Auth, PostgREST, PostgreSQL and the economy API. Includes the prior 20-member case. |
 | `npm run lint`, `npm run typecheck`, `npm run build`, `git diff --check` | Passed. |
 | Approved progression replay | Contracts-disabled 365-day output matched the approved 5B baseline byte for byte. |
+| Procurement balancing | Eight paired 365-day runs completed. World net-worth changes ranged from −0.04% to +1.01%. |
 | Authenticated Chromium at 390×844 and 1440×900 | Passed separate-account authentication and world management, competitive Pixi rendering, procurement acceptance, Journal and briefing links, shared quotes, stranded network retries, standings and cross-device state. |
+| Single-player Chromium at 390×844 and 1440×900 | Passed construction, upgrades, production, trade, map navigation and selection, save migration, the offline cap and offline PWA reload. The first run displayed the same offline notice in both simultaneous tabs. The rerun displayed it once and confirmed a single saved settlement. |
 
 On the lean local stack, the 11-plot settlement persisted 720 events in about 531 ms. The 20-member standings calculation took about 447 ms cold and 1.04 seconds for 20 concurrent cached reads. These wall-clock samples were taken alongside simulation and browser work on the same shared machine. They describe this local run.
