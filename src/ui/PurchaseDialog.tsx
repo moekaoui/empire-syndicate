@@ -1,10 +1,11 @@
 import { lazy, Suspense, useRef, useState } from 'react'
-import { getBusiness, upgradeCost } from '../domain/economy'
+import { getBusiness, maxLevel, resourceIds, resources, upgradeCost } from '../domain/economy'
 import type { Building, Economy } from '../domain/economy'
 import { plots } from '../domain/empire'
-import { hub } from '../domain/management'
+import { createSite, hub } from '../domain/management'
 import type { Action } from '../simulation/actions'
-import { money, recipeText } from './economyText'
+import { money } from './economyText'
+import { productionPlan } from '../simulation/site'
 import { GameDialog } from './GameDialog'
 
 const Preview = lazy(() => import('../map/BuildingPreview'))
@@ -14,7 +15,7 @@ export function isCapitalAction(action: Action): action is CapitalAction {
   return action.kind === 'construct' || action.kind === 'upgrade' || action.kind === 'land' || action.kind === 'hub'
 }
 
-function quote(empire: Economy, action: CapitalAction) {
+function quote(empire: Economy, now: number, action: CapitalAction) {
   if (action.kind === 'hub') return { title: `Logistics hub · Tier ${action.level}`, plot: 'Estate-wide', cost: hub(action.level).cost,
     detail: `Adds ${hub(action.level).storage - hub(action.level - 1).storage} warehouse units and increases standard freight capacity.` }
   const plot = plots.find(candidate => candidate.id === action.plot)
@@ -24,18 +25,23 @@ function quote(empire: Economy, action: CapitalAction) {
   const current = empire.buildings[action.plot]
   const building: Pick<Building, 'business' | 'level'> | undefined = action.kind === 'construct'
     ? { business: action.business, level: 1 } : current && { business: current.business, level: current.level + 1 }
-  if (!building) return
+  if (!building || building.level > maxLevel) return
   const business = getBusiness(building.business)
   const cost = action.kind === 'construct' ? business.cost : upgradeCost(building.business, building.level - 1)
-  return { title: `${business.name} · Level ${building.level}`, plot: plot?.name, cost, detail: recipeText(building.business), building }
+  const site = action.kind === 'upgrade' ? empire.management.sites[action.plot] ?? createSite() : createSite()
+  const plan = productionPlan(empire, { ...building, paused: false, nextCycleAt: now }, site, now)
+  const inputs = resourceIds.filter(resource => plan.inputs[resource]).map(resource =>
+    `${plan.inputs[resource]} ${resources[resource].name.toLowerCase()}`)
+  const detail = `${plan.output} ${resources[business.output.resource].name.toLowerCase()} per cycle${inputs.length ? ` using ${inputs.join(' and ')}` : ''}.`
+  return { title: `${business.name} · Level ${building.level}`, plot: plot?.name, cost, detail, building }
 }
 
-export function PurchaseDialog({ empire, action, confirm, close }: {
-  empire: Economy; action: CapitalAction; confirm: () => Promise<boolean>; close: (ok: boolean) => void
+export function PurchaseDialog({ empire, now, action, confirm, close }: {
+  empire: Economy; now: number; action: CapitalAction; confirm: () => Promise<boolean>; close: (ok: boolean) => void
 }) {
   const [busy, setBusy] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
-  const offer = quote(empire, action)
+  const offer = quote(empire, now, action)
   function finish(accepted: boolean) {
     dialog.current?.close()
     close(accepted)

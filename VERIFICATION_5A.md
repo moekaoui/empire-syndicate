@@ -48,3 +48,7 @@ A browser regression exposed a conflict when closing a second Pixi renderer duri
 - The private Cloud preview runs the solo build. Competitive gameplay was verified separately on loopback with real services. Hosted accounts and a public deployment were outside the work.
 
 See [asset sources and licenses](ASSETS.md) and [local multiplayer setup](ONLINE_SETUP.md).
+
+## Merge review
+
+The upgrade quote previously described the level-one recipe. It now calculates the proposed level's per-cycle output and inputs using the same production plan as gameplay, including the site's staffing and condition.

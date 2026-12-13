@@ -229,7 +229,7 @@ export function Game({ model, competitive }: {
       <GameToast message={feedback?.error ? feedback : objective ?? feedback} />
       {settings && <DisplaySettings state={preferences} systemMotion={systemMotion}
         set={setPreferences} close={() => setSettings(false)} />}
-      {purchase && <PurchaseDialog empire={empire} action={purchase.action}
+      {purchase && <PurchaseDialog empire={empire} now={now} action={purchase.action}
         confirm={() => perform(purchase.action, purchase.text)} close={ok => {
           purchase.settle(ok)
           setPurchase(undefined)
