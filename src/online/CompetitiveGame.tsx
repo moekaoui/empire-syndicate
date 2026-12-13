@@ -67,16 +67,31 @@ export function CompetitiveGame({ client, origin, player, world }: {
       }
       const data: CompetitiveResponse = await response.json()
       if (!data.empire || typeof data.revision !== 'string') throw new Error('Invalid economy response')
-      const receivedAt = performance.now()
-      setSnapshot(previous => previous && (BigInt(previous.revision) > BigInt(data.revision) ||
-        (previous.revision === data.revision && previous.now > data.now)) ? previous : { ...data, receivedAt })
-      if (data.offline) setOffline(data.offline)
-      if (intent.action) {
-        savePending()
-        setFeedback(data.error ? { error: true, text: data.error } :
-          success ? { error: false, text: success } : action ? undefined : { error: false, text: 'Outstanding action confirmed.' })
+      function showSnapshot(snapshot: CompetitiveResponse) {
+        const receivedAt = performance.now()
+        setSnapshot(previous => previous && (BigInt(previous.revision) > BigInt(snapshot.revision) ||
+          (previous.revision === snapshot.revision && previous.now > snapshot.now)) ? previous : { ...snapshot, receivedAt })
       }
+      showSnapshot(data)
+      if (data.offline) setOffline(data.offline)
+      if (intent.action) savePending()
       setConnection('')
+      if (intent.action && !action) {
+        // The receipt can predate actions from another device.
+        try {
+          const current = await sendCompetitive(client, player, `${origin}/v1/economy`, {
+            worldId: world, requestId: crypto.randomUUID(), action: null,
+          })
+          if (!current.ok) throw new Error('Estate refresh failed')
+          const live: CompetitiveResponse = await current.json()
+          showSnapshot(live)
+          if (live.offline) setOffline(live.offline)
+        } catch {
+          setConnection('The action was confirmed. Reconnect to refresh your estate.')
+        }
+      }
+      if (intent.action) setFeedback(data.error ? { error: true, text: data.error } :
+        success ? { error: false, text: success } : action ? undefined : { error: false, text: 'Outstanding action confirmed.' })
       return !data.error
     } catch {
       setConnection('The estate could not be reached or your session could not be verified.')

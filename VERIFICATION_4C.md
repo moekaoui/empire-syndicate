@@ -36,3 +36,7 @@ The cold calculation reused the same authoritative rules without writing to anot
 - A local preview is available by following the setup guide. Hosting was left unprovisioned, and work stopped at Milestone 4C.
 
 See the [security report](SECURITY_4C.md) and [local and hosted setup instructions](ONLINE_SETUP.md).
+
+## Merge review
+
+Recovered commands now request a fresh estate immediately after acknowledging the original receipt. That covers a receipt from an older market epoch or an estate already changed on another device. The original request ID is used for the retry, and the refresh is a separate authenticated read with no user action.
