@@ -70,7 +70,7 @@ export function PlotDetails({ empire, now, dispatch, showBuild, showMarket }: {
       <p>Per cycle · {plan.output} {resources[business.output.resource].name.toLowerCase()} produced
         {resourceIds.filter(id => plan.inputs[id] > 0).map(id => ` · ${plan.inputs[id]} ${resources[id].name.toLowerCase()} used`)}</p>
       <p>Power · {plan.localPower} internal / {plan.grid} grid units per cycle</p>
-      <p className={status.kind === 'ready' ? 'ready-status' : 'cost-note'}>{statusText}</p>
+      <p className={`site-condition ${status.kind === 'ready' ? 'ready-status' : 'cost-note'}`}>{statusText}</p>
       <p>{money(totalOperatingCost(costs))} per completed cycle</p>
       <dl className="cost-lines">
         <div><dt>Wages</dt><dd>{money(costs.wages)}</dd></div>

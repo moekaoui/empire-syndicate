@@ -19,6 +19,10 @@ Use **Online mode** to access accounts and your competitive worlds. See [databas
 
 ## Play
 
+Open the **Field guide** from Empire to follow construction, production, selling and reinvestment. Use **Game settings** for sound, vibration, map animation and reduced motion. These preferences stay on the device and are separate from the estate save. Construction previews show the industry, plot and remaining cash before confirmation.
+
+[Asset sources and licenses](ASSETS.md) · [Milestone 5A verification](VERIFICATION_5A.md)
+
 1. Start with $25,000 and five vacant plots. Opening orders pay a one-time $1,500 award for each of the first three distinct locally produced goods you ship in batches totaling 24 units. Select a plot on the pannable isometric map or in the accessible plot list. Build one of eight businesses. Logging camps and farms need electricity and cash, with no material inputs.
 2. Open a business's workforce settings to choose staffing, wages, and automatic repair. A standard cycle takes 90 seconds. Low equipment condition reduces output, and work stops below 20% condition.
 3. Buy and sell in Market. The NPC market has unlimited inventory. Quotes update every five minutes, with separate buy and sell prices. Businesses consume warehouse electricity before using NPC grid backup. Power plants convert coal into electricity for other sites or for sale.
@@ -51,7 +55,7 @@ Save version 4 adds freight usage, logistics investments, and booked constructio
 
 | Check | Result |
 | --- | --- |
-| `npm test` | 113 tests passed, including the existing single-player suite and public-key configuration checks |
+| `npm test` | 122 tests passed, including single-player, competitive services and presentation preferences |
 | `npm run lint` | Passed |
 | `npm run typecheck` | Passed |
 | `npm run build` | Passed, including PWA assets |

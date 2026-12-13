@@ -4,22 +4,33 @@ import { money } from './economyText'
 import { BankPanel } from './BankPanel'
 import type { Dispatch } from './SiteManagement'
 
-export function FinancePanel({ empire, now, dispatch }: { empire: Economy; now: number; dispatch: Dispatch }) {
+export function FinancePanel({ empire, now, dispatch, competitive }: { empire: Economy; now: number; dispatch: Dispatch; competitive: boolean }) {
   const { finance } = empire
   const summary = financialSummary(empire, now)
+  const flows = [
+    { name: 'Sales revenue', amount: finance.revenue, type: 'revenue' },
+    { name: 'Trading and operating expenses', amount: summary.expenses, type: 'expenses' },
+  ] as const
+  const flowScale = Math.max(1, finance.revenue, summary.expenses)
   return (
     <>
       <dl className="stats finance-stats">
         <div><dt>Cash</dt><dd>{money(empire.cashCents)}</dd></div>
         <div><dt>Net worth</dt><dd>{money(summary.netWorth)}</dd></div>
-        <div><dt>Sales revenue</dt><dd>{money(finance.revenue)}</dd></div>
-        <div><dt>Trading and operating expenses</dt><dd>{money(summary.expenses)}</dd></div>
         <div><dt>Outstanding debt</dt><dd>{money(summary.debt)}</dd></div>
         <div><dt>Cash-basis operating profit</dt><dd className={summary.profit < 0 ? 'loss' : undefined}>{money(summary.profit)}</dd></div>
       </dl>
       {summary.profit < 0 && <p className="finance-notice">
         Cash-basis operating loss. Sales revenue is below purchases, freight, and operating costs. Unsold stock contributes to net worth.
       </p>}
+      <section className="panel section-content finance-flow" aria-label="Operating performance chart">
+        <h2>Operating performance</h2>
+        {flows.map(flow => <div className="finance-meter" key={flow.type}>
+          <div><span>{flow.name}</span><strong>{money(flow.amount)}</strong></div>
+          <meter className={flow.type} min={0} max={flowScale} value={flow.amount} aria-label={flow.name} />
+        </div>)}
+        <p>Revenue less trading and operating expenses. Capital investments and loan repayments appear separately.</p>
+      </section>
       <div className="finance-layout">
         <section className="panel section-content">
           <h2>Current estate expenses</h2>
@@ -43,6 +54,7 @@ export function FinancePanel({ empire, now, dispatch }: { empire: Economy; now: 
           <p>Net worth is cash plus resale value of buildings, land and logistics, plus net inventory value, less debt. Construction and salvage are separate from operating profit.</p>
         </section>
       </div>
+      {competitive && <p className="panel cost-note competitive-debt">Loan installments and interest continue on calendar days, even beyond the 24-hour production cap.</p>}
       <div className="finance-layout policy-layout">
         <BankPanel empire={empire} now={now} dispatch={dispatch} />
         <section className="panel section-content ledger">

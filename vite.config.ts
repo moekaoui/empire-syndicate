@@ -20,9 +20,9 @@ export default defineConfig(({ mode }) => {
         manifest: {
           name: 'Empire Syndicate',
           short_name: 'Empire',
-          description: 'Build and manage a local industrial empire.',
-          theme_color: '#0c131b',
-          background_color: '#0c131b',
+          description: 'Build and manage an industrial estate in solo or private competitive worlds.',
+          theme_color: '#101d29',
+          background_color: '#0b151f',
           display: 'standalone',
           icons: [192, 512].map(size => ({
             src: `icons/empire-${size}.png`,
@@ -30,7 +30,7 @@ export default defineConfig(({ mode }) => {
             type: 'image/png',
           })),
         },
-        workbox: { globPatterns: ['**/*.{js,css,html,png}'] },
+        workbox: { globPatterns: ['**/*.{js,css,html,png,woff2}'] },
       }),
     ],
   }

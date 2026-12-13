@@ -26,6 +26,32 @@ export function BuildPanel({ empire, dispatch, showEmpire }: {
         <div><h2>{selected?.name}</h2><p>{occupied ? 'Occupied plot' : 'Vacant plot available for construction'}</p></div>
         <button className="outline" type="button" onClick={showEmpire}>Choose a plot</button>
       </div>
+      <div className="catalog-heading"><h2>Industry catalogue</h2><span>8 industries</span></div>
+      <div className="business-grid">
+        {businessIds.map(id => {
+          const business = getBusiness(id)
+          const power = Math.ceil(business.powerHundredths / 100)
+          const affordable = empire.cashCents >= business.cost
+          return (
+            <article className="panel section-content business-card" key={id}>
+              <div className="business-card-head">
+                <span aria-hidden="true" className="industry-glyph" style={{ color: `#${business.color.toString(16).padStart(6, '0')}` }}>
+                  {{ logging: '▲', sawmill: '╱', ironMine: '◇', coalMine: '⬡', steelMill: '▥',
+                    farm: '✳', foodPlant: '▤', powerPlant: 'ϟ' }[id]}
+                </span><h2>{business.name}</h2>
+              </div>
+              <p>{recipeText(id)}</p>
+              <p>{money(business.operating.wages + business.operating.maintenance)} in wages and maintenance per cycle{power > 0 && ` + ${power} electricity`}</p>
+              <button type="button" className="primary" disabled={occupied || !affordable}
+                onClick={() => void dispatch({ kind: 'construct', plot: empire.selectedPlotId, business: id },
+                  `${business.name} constructed.`).then(ok => { if (ok) showEmpire() })}>
+                Build {business.name} · {money(business.cost)}
+              </button>
+              {!occupied && !affordable && <p className="cost-note">Short {money(business.cost - empire.cashCents)}</p>}
+            </article>
+          )
+        })}
+      </div>
       <section className="panel section-content build-site" aria-label="Territory expansion">
         <div><h2>Territory expansion</h2><p>{nextLand ? `${nextLand.name} adds one buildable plot and 100 warehouse units.` : 'All expansion plots are owned.'}</p></div>
         {nextLand && <button className="primary" type="button" disabled={empire.cashCents < nextLand.price}
@@ -53,26 +79,6 @@ export function BuildPanel({ empire, dispatch, showEmpire }: {
           Expand logistics · {money(nextHub.cost)}
         </button>}
       </section>
-      <div className="business-grid">
-        {businessIds.map(id => {
-          const business = getBusiness(id)
-          const power = Math.ceil(business.powerHundredths / 100)
-          const affordable = empire.cashCents >= business.cost
-          return (
-            <article className="panel section-content business-card" key={id}>
-              <h2>{business.name}</h2>
-              <p>{recipeText(id)}</p>
-              <p>{money(business.operating.wages + business.operating.maintenance)} in wages and maintenance per cycle{power > 0 && ` + ${power} electricity`}</p>
-              <button type="button" className="primary" disabled={occupied || !affordable}
-                onClick={() => void dispatch({ kind: 'construct', plot: empire.selectedPlotId, business: id },
-                  `${business.name} constructed.`).then(ok => { if (ok) showEmpire() })}>
-                Build {business.name} · {money(business.cost)}
-              </button>
-              {!occupied && !affordable && <p className="cost-note">Short {money(business.cost - empire.cashCents)}</p>}
-            </article>
-          )
-        })}
-      </div>
     </section>
   )
 }
