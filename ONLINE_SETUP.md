@@ -88,3 +88,9 @@ Use a separate Supabase project for testing before using a live database. Keep h
 Standings are generated on authorized demand and cached for 60 seconds per world. They apply the current simulation to every member at one database timestamp. Their snapshots and each player's daily history record the projected financial comparisons. Reading rankings leaves the players' saved production and loan cursors untouched. Players settle their own saved progress when they connect or act, with loan obligations measured on calendar time. Quiet worlds have gaps in their chart history.
 
 For local legacy HS256 Auth, `SUPABASE_TEST_JWT_SECRET` can optionally enable an integration check with an expired signed token. Supply it only from the disposable local Auth service, keep it out of browser configuration, and omit it for Auth instances using asymmetric signing keys.
+
+## Living economy and briefings
+
+Apply the 5B migration before running the new API bundle. Existing and newly created competitive worlds receive an independent calendar with a 12-hour opening grace. Production projections use the server calendar even while the player is away. Journal responses include only events already published. No scheduled jobs, model credentials or additional environment variables are required.
+
+`POST /v1/briefing` accepts a Supabase bearer token and `{"worldId":"…"}`. It settles the caller's own estate, then returns a personal cash-flow report and a rank comparison when recent samples exist. Reports requested within 30 minutes reuse the same visit. The same-origin Vercel route forwards this path alongside economy and rankings. Keep the private calendar and visit tables outside PostgREST.

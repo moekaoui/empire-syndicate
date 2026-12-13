@@ -523,6 +523,76 @@ test('online foundation with real Auth, REST and PostgreSQL', { timeout: 180_000
       )::int;`), '0')
     })
 
+    await t.test('shares real event timing, settles historical grid rates and protects visit finance', async () => {
+      const shared = await createWorld(host, 'Living Economy', 2)
+      const world = shared.world_id
+      assert.equal((await join(member, shared.invite_code)).data, world)
+      // The fixed test seed selects an unannounced ten-hour crisis in slot zero.
+      const syntheticSeed = 'ad39349a-0340-452e-81f3-000000000027'
+      sql(`update competitive_private.world_markets
+        set event_secret = '${syntheticSeed}', starts_at = to_timestamp(floor(extract(epoch from clock_timestamp()) / 300) * 300 - 192 * 300)
+        where world_id = '${world}';`)
+      const records = await Promise.all([execute(host, world), execute(member, world)])
+      assert.equal(records[0].market.enabled, true)
+      assert.deepEqual(records[0].market.events, records[1].market.events)
+      const crisis = records[0].market.events.find(event => event.kind === 'energyCrisis')
+      assert.ok(crisis && crisis.announcedAt === crisis.beginsAt)
+      assert.ok(crisis.beginsAt <= records[0].now && crisis.endsAt > records[1].now)
+      assert.ok(records.every(value => value.market.events.every(event => event.announcedAt <= value.now)))
+      assert.ok(records.every(value => !JSON.stringify(value).includes(syntheticSeed)))
+      assert.equal((await command(outsider, world)).status, 403)
+      assert.equal((await command(host, world, null, randomUUID(), { eventSecret: syntheticSeed })).status, 400)
+      const control = (await createWorld(host, 'Independent calendar', 1)).world_id
+      assert.deepEqual((await execute(host, control)).market.events, [])
+
+      const built = await execute(host, world, { kind: 'construct', plot: 'north-yard', business: 'logging' })
+      const historical = built.empire
+      const cursor = crisis.beginsAt - 45 * 60_000
+      historical.settledAt = cursor
+      historical.buildings['north-yard'].nextCycleAt = cursor + 90_000
+      fixture(world, host, historical)
+      const settled = await execute(host, world)
+      const seed = settled.empire.management.marketSeed
+      let expectedGrid = 0
+      for (let at = cursor + 90_000; at <= settled.now; at += 90_000) {
+        const epoch = Math.floor(at / 300_000)
+        const hash = Math.imul(epoch ^ Math.imul(seed, 0x27d4eb2d) ^ (8 * 0x9e3779b9), 0x85ebca6b)
+        const change = ((hash ^ hash >>> 16) >>> 0) % 13 - 6
+        const multiplier = at >= crisis.beginsAt && at < crisis.endsAt ? 113 : 100
+        expectedGrid += Math.ceil(2600 * (100 + change) * multiplier * 106 / 1_000_000)
+      }
+      assert.equal(settled.empire.finance.electricity, expectedGrid)
+
+      const briefing = async account => {
+        const response = await globalThis.fetch(`${economyAddress}/v1/briefing`, {
+          method: 'POST', headers: { Authorization: `Bearer ${account.token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ worldId: world }),
+        })
+        return { status: response.status, body: await response.json() }
+      }
+      assert.equal((await briefing(outsider)).status, 403)
+      const first = await briefing(host)
+      assert.equal(first.status, 200, first.body.error)
+      assert.equal(first.body.earnings, 0)
+      assert.equal(first.body.expenses, starterCash -
+        Number(sql(`select cash_cents from public.competitive_empires where ${dig(world, host)};`)))
+      assert.equal((await briefing(member)).body.expenses, 0)
+      const sold = await execute(host, world, { kind: 'sell', resource: 'logs', quantity: 24 })
+      assert.ok(sold.empire.finance.revenue > 0)
+      assert.deepEqual((await briefing(host)).body, first.body)
+      sql(`update competitive_private.estate_visits set last_visit_at = last_visit_at - interval '31 minutes'
+        where ${dig(world, host)};`)
+      const returning = await briefing(host)
+      assert.equal(returning.body.earnings, sold.empire.finance.revenue + 150_000)
+      assert.equal(returning.body.expenses, sold.empire.finance.freight)
+      assert.equal(sql(`select (
+        has_table_privilege('authenticated','competitive_private.world_markets','select') or
+        has_table_privilege('authenticated','competitive_private.estate_visits','select') or
+        has_function_privilege('authenticated','competitive_private.read_world_market(uuid,uuid)','execute') or
+        has_function_privilege('authenticated','competitive_private.visit_briefing(uuid,uuid)','execute')
+      )::int;`), '0')
+    })
+
     await t.test('settles a fully expanded estate through the real database within the performance budget', async context => {
       const world = (await createWorld(host, 'Settlement benchmark', 1)).world_id
       const initial = await execute(host, world)

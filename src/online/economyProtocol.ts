@@ -1,3 +1,4 @@
+import type { MarketPublication } from '../domain/economicEvents'
 import type { Economy } from '../domain/economy'
 import type { Action } from '../simulation/actions'
 
@@ -11,6 +12,7 @@ export interface CompetitiveResponse {
   now: number
   revision: string
   netWorth: number
+  market?: MarketPublication
   error?: string
   offline?: { produced: number; skipped: number; capped: boolean }
 }

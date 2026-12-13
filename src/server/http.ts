@@ -4,6 +4,7 @@ import { Pool } from 'pg'
 import { readOnlineConfig, readServiceOrigin } from '../online/config'
 import { commandSchema } from './command'
 import { z } from 'zod'
+import { visitBriefing } from './briefing'
 import { loadRankings } from './rankings'
 import { RequestError, runCommand } from './economy'
 
@@ -68,7 +69,7 @@ export function createCompetitiveHandler(env: NodeJS.ProcessEnv) {
     if (origin && origin !== appOrigin) return json(response, 403, { error: 'Web origin is not allowed.' })
     if (origin) response.setHeader('Access-Control-Allow-Origin', origin)
     const path = request.url?.split('?')[0]?.replace(/^\/api\//, '/')
-    if (path !== '/v1/economy' && path !== '/v1/rankings') return json(response, 404, { error: 'Endpoint not found.' })
+    if (path !== '/v1/economy' && path !== '/v1/rankings' && path !== '/v1/briefing') return json(response, 404, { error: 'Endpoint not found.' })
     if (request.method === 'OPTIONS') {
       response.writeHead(204, { 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Authorization, Content-Type' })
       response.end()
@@ -80,8 +81,8 @@ export function createCompetitiveHandler(env: NodeJS.ProcessEnv) {
       if (!token) throw new RequestError(401, 'Sign in to access your world.')
       const body = await readJson(request)
       const command = path === '/v1/economy' ? commandSchema.safeParse(body) : null
-      const rankings = path === '/v1/rankings' ? rankingSchema.safeParse(body) : null
-      if (!command?.success && !rankings?.success) throw new RequestError(400, 'Invalid command fields.')
+      const world = path !== '/v1/economy' ? rankingSchema.safeParse(body) : null
+      if (!command?.success && !world?.success) throw new RequestError(400, 'Invalid command fields.')
       const identity = await auth.getUser(token)
       if (identity.error && (identity.error.status === undefined || identity.error.status >= 500)) {
         throw new RequestError(503, 'Account verification is temporarily unavailable.')
@@ -91,7 +92,12 @@ export function createCompetitiveHandler(env: NodeJS.ProcessEnv) {
       }
       const actor = identity.data.user.id
       if (command?.success) return json(response, 200, await runCommand(pool, actor, command.data))
-      if (rankings?.success) return json(response, 200, await loadRankings(pool, actor, rankings.data.worldId))
+      if (world?.success) {
+        const { worldId } = world.data
+        if (path === '/v1/rankings') return json(response, 200, await loadRankings(pool, actor, worldId))
+        await runCommand(pool, actor, { worldId, requestId: worldId, action: null })
+        return json(response, 200, await visitBriefing(pool, actor, worldId))
+      }
     } catch (error) {
       if (error instanceof RequestError) return json(response, error.status, { error: error.message })
       console.error('Competitive request failed.', error instanceof Error ? error.name : 'Unknown error',

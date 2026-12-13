@@ -1,3 +1,4 @@
+import type { VisitReport } from '../domain/briefing'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Game } from '../ui/App'
 import type { Action } from '../simulation/actions'
@@ -22,6 +23,7 @@ export function CompetitiveGame({ client, origin, player, world }: {
   const pending = useRef<CompetitiveIntent | undefined>(undefined)
   const busy = useRef(false)
   const [snapshot, setSnapshot] = useState<(CompetitiveResponse & { receivedAt: number })>()
+  const [report, setReport] = useState<VisitReport>()
   const [tick, setTick] = useState(0)
   const [offline, setOffline] = useState<CompetitiveResponse['offline']>()
   const [feedback, setFeedback] = useState<{ error: boolean; text: string }>()
@@ -118,6 +120,44 @@ export function CompetitiveGame({ client, origin, player, world }: {
     }
   }, [key, request, savePending])
 
+  const loaded = Boolean(snapshot)
+  useEffect(() => {
+    if (!loaded) return
+    let canceled = false
+    let busy = false
+    let lastRead = 0
+    let pendingVisit = true
+    async function refreshBriefing() {
+      if (!pendingVisit || busy || document.visibilityState !== 'visible') return
+      busy = true
+      try {
+        const response = await sendCompetitive(client, player, `${origin}/v1/briefing`, { worldId: world })
+        if (!response.ok) return
+        const next: VisitReport = await response.json()
+        lastRead = Date.now()
+        pendingVisit = false
+        if (!canceled) setReport(next)
+      } catch {
+        // Operational notes stay available from the current confirmed estate.
+      } finally {
+        busy = false
+      }
+    }
+    function onVisibility() {
+      if (document.visibilityState !== 'visible' || Date.now() - lastRead < 30 * 60_000) return
+      pendingVisit = true
+      void refreshBriefing()
+    }
+    void refreshBriefing()
+    const retry = window.setInterval(() => void refreshBriefing(), 45_000)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      canceled = true
+      window.clearInterval(retry)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [client, loaded, origin, player, world])
+
   const retry = (connection || showRetry) && (
     <div role={connection ? 'alert' : 'status'} className="offline-notice panel">
       <p>{connection || 'Waiting for the server to confirm the action.'}</p>
@@ -133,7 +173,7 @@ export function CompetitiveGame({ client, origin, player, world }: {
   )
   return <Game model={{
     empire: snapshot.empire, now: snapshot.now, status: 'saved', dispatch: request,
-    feedback, offline, dismissOffline: () => setOffline(undefined),
+    market: snapshot.market, report, feedback, offline, dismissOffline: () => setOffline(undefined),
   }} competitive={{
     netWorth: snapshot.netWorth, online: !connection, notice: retry,
     marketNow: snapshot.now + Math.max(0, Math.floor(tick - snapshot.receivedAt)),
