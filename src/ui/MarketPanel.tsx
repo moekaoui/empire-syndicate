@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { resourceIds, resources, storedUnits } from '../domain/economy'
+import { resourceIds, resources, warehouseUsed } from '../domain/economy'
 import type { Economy, ResourceId } from '../domain/economy'
 import type { Action } from '../simulation/actions'
 import { marketEpochMs, marketQuote } from '../simulation/market'
@@ -19,7 +19,7 @@ export function MarketPanel({ empire, now, dispatch }: {
   const storageCapacity = capacity(empire.management.extraPlots, empire.management.hubLevel)
   const quantity = Number(units)
   const validQuantity = Number.isSafeInteger(quantity) && quantity > 0 && quantity <= storageCapacity
-  const used = storedUnits(empire.inventory)
+  const used = warehouseUsed(empire)
   const quote = marketQuote(resource, now, empire.management.marketSeed, empire.management.marketEvents)
   const maxBuy = Math.min(storageCapacity - used, Math.floor(empire.cashCents / quote.buy))
   const maxSell = empire.inventory[resource]

@@ -32,3 +32,13 @@ Test conservation of inventory, affordability, production constraints, offline c
 - Announced resource changes ramp in and all resource changes ease toward baseline before expiration. Surprise starts may move a quote immediately. Slot spacing and maximum event durations prevent stacked modifiers. Standard freight allowances and unlimited NPC availability remain in effect.
 - The Journal reads published events and derives historical price samples from the shared quote function. Competitive visits request a personal briefing only after authoritative settlement. PostgreSQL measures journal revisions since the prior visit and returns ranks only when two observed daily samples are comparable. Briefings within a short window reuse the original report.
 - Local saves may store their own event seed and activation time. Existing saves without these fields continue on baseline prices until the player enables the calendar from the Journal. Calendar internals and visit summaries for rival empires remain private.
+
+## Corporate procurement
+
+Competitive world rounds open on a PostgreSQL-owned epoch. The service derives the catalog from the world seed and the active economic event at each round's opening. The catalog remains fixed until the next round. TypeScript owns catalog values and fulfillment rules. The migration's round length and bid window must change with their TypeScript counterparts in a future ruleset revision.
+
+Estate commands post an integer-cent performance bond, move estate-produced inventory into contract escrow, and update delivery and reputation under the existing estate row lock. Escrow occupies warehouse space and is unavailable to trades, recipes and electricity. Net worth includes reserved goods and refundable bonds. Borrowing and bankruptcy use immediately liquid resources. Recent private events feed the CEO briefing and finance history.
+
+PostgreSQL stores sealed bids in a private schema. A tender row lock serializes submissions against awards. The final ordering uses lowest price, highest reputation at submission, then a stable draw keyed by the private world seed. The browser sees its own bid and award status. It has zero SQL privileges on bid rows and tender functions.
+
+Settlement runs obligations at historical timestamps, including before the production cutoff. An already reserved shipment can clear while the player is away. The server creates no production outside the normal 24-hour catch-up window. Rankings project the same contracts at a shared cutoff without writing another player's estate. Tender decisions can be finalized on demand through either path.

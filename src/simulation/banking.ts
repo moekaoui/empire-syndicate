@@ -1,4 +1,4 @@
-import { getBusiness, businessIds, salvageValue, storedUnits } from '../domain/economy'
+import { getBusiness, businessIds, salvageValue, warehouseUsed } from '../domain/economy'
 import type { Economy } from '../domain/economy'
 import { capacity, dayMs, landValue, loanFeePercent, loanMax, loanMin, loanTerms, outstanding } from '../domain/management'
 import type { LoanTerm } from '../domain/management'
@@ -86,7 +86,7 @@ export function liquidity(state: Economy, now: number) {
   let releasable = 0
   for (let i = management.extraPlots - 1; i >= 0; i--) {
     const plot = expansionPlots[i]
-    if (!plot || state.buildings[plot.id] || storedUnits(state.inventory) > capacity(i, management.hubLevel)) break
+    if (!plot || state.buildings[plot.id] || warehouseUsed(state) > capacity(i, management.hubLevel)) break
     releasable += Math.floor((management.landInvestments[i] ?? 0) / 2)
   }
   return state.cashCents + buildingCollateral(state) + inventoryLiquidation(state, now) + releasable

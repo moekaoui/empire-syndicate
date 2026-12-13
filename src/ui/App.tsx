@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useEmpire } from '../application/useEmpire'
-import { getBusiness, storedUnits } from '../domain/economy'
+import { getBusiness, warehouseUsed } from '../domain/economy'
 import { maxEmpireNameLength } from '../domain/empire'
 import type { PlotId } from '../domain/empire'
 import type { SaveStatus } from '../persistence/localSave'
@@ -20,6 +20,9 @@ import { usePlayerPreferences } from './playerPreferences'
 import { isCapitalAction, PurchaseDialog } from './PurchaseDialog'
 import type { CapitalAction } from './PurchaseDialog'
 import { ExecutiveBriefing } from './ExecutiveBriefing'
+import { ProcurementDesk } from './ProcurementDesk'
+import type { Procure } from './ProcurementDesk'
+import type { ProcurementBoard } from '../domain/procurement'
 import { SyndicateJournal } from './SyndicateJournal'
 import { withMarketEvents } from '../simulation/marketState'
 import { activeEconomicEvent } from '../simulation/eventCalendar'
@@ -40,6 +43,7 @@ const sections = [
   { name: 'Finance', icon: '≋' },
   { name: 'Ranks', icon: '♜' },
   { name: 'Journal', icon: '▤' },
+  { name: 'Contracts', icon: '▧' },
 ] as const
 
 type Section = (typeof sections)[number]['name']
@@ -62,7 +66,7 @@ type GameModel = Pick<ReturnType<typeof useEmpire>,
 
 export function Game({ model, competitive }: {
   model: GameModel
-  competitive?: { netWorth: number; online: boolean; notice: ReactNode; ranks: ReactNode; marketNow: number }
+  competitive?: { netWorth: number; online: boolean; notice: ReactNode; ranks: ReactNode; marketNow: number; procurement?: ProcurementBoard; procure?: Procure }
 }) {
   const { status, now, dispatch: apply, feedback, offline, dismissOffline } = model
   const publication = model.market ?? { enabled: false, asOf: now, events: [] }
@@ -170,10 +174,11 @@ export function Game({ model, competitive }: {
           <dl className="stats empire-stats">
             <div><dt>Cash balance</dt><dd>{money(empire.cashCents)}</dd></div>
             <div><dt>Net worth</dt><dd>{money(competitive?.netWorth ?? financialSummary(empire, now).netWorth)}</dd></div>
-            <div><dt>Warehouse</dt><dd>{storedUnits(empire.inventory)} <small>/ {storageCapacity} units</small></dd></div>
+            <div><dt>Warehouse</dt><dd>{warehouseUsed(empire)} <small>/ {storageCapacity} units</small></dd></div>
           </dl>
 
-          <ExecutiveBriefing empire={empire} report={model.report} now={now} market={() => navigate('Market')} />
+          <ExecutiveBriefing empire={empire} report={model.report} now={now} market={() => navigate('Market')}
+            procurement={competitive?.procurement} contracts={() => navigate('Contracts')} />
 
           <div className="dashboard">
             <section className="panel map-panel" aria-labelledby="territory-title">
@@ -234,7 +239,10 @@ export function Game({ model, competitive }: {
           <MarketPanel empire={empire} now={competitive?.marketNow ?? now} dispatch={dispatch} />
         </>}
         {section === 'Journal' && <SyndicateJournal publication={publication} seed={empire.management.marketSeed}
+          offers={competitive?.procurement?.offers} contracts={() => navigate('Contracts')}
           enable={status === 'saved' || status === 'new' ? model.enableMarket : undefined} />}
+        {section === 'Contracts' && <ProcurementDesk empire={empire} board={competitive?.procurement}
+          now={competitive?.marketNow ?? now} run={competitive?.procure} />}
         {section === 'Build' && <BuildPanel empire={empire} dispatch={dispatch} showEmpire={() => navigate('Empire')} />}
         {section === 'Ranks' && (competitive?.ranks ?? (
           <section className="panel section-content">

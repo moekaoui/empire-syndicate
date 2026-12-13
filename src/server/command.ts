@@ -9,6 +9,7 @@ const resource = z.enum(resourceIds)
 const quantity = z.number().int().positive()
 const cents = z.number().int().nonnegative()
 const flag = z.boolean()
+const offerId = z.string().regex(/^\d{1,9}-[a-z]+$/)
 const action = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('rename'), name: z.string().max(maxEmpireNameLength) }),
   z.strictObject({ kind: z.literal('select'), plot }),
@@ -31,7 +32,12 @@ const action = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('borrow'), amount: cents, term: z.literal(loanTerms) }),
   z.strictObject({ kind: z.literal('repay'), full: flag }),
   z.strictObject({ kind: z.literal('recover') }),
-]) satisfies z.ZodType<Action>
+  z.strictObject({ kind: z.literal('contract-accept'), offerId }),
+  z.strictObject({ kind: z.literal('contract-bid'), offerId, unitCents: quantity }),
+  z.strictObject({ kind: z.literal('contract-reserve'), offerId, quantity }),
+  z.strictObject({ kind: z.literal('contract-release'), offerId, quantity }),
+  z.strictObject({ kind: z.literal('contract-deliver'), offerId, quantity }),
+])
 
 export const commandSchema = z.strictObject({
   worldId: z.uuid().transform(value => value.toLowerCase()),

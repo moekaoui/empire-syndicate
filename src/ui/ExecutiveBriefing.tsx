@@ -2,13 +2,19 @@ import type { VisitReport } from '../domain/briefing'
 import { resources } from '../domain/economy'
 import type { Economy } from '../domain/economy'
 import { briefingDetails } from '../simulation/briefing'
+import { reservedUnits } from '../domain/procurement'
+import type { ProcurementBoard } from '../domain/procurement'
 import { money } from './economyText'
 
 const when = (at: number) => new Date(at).toLocaleString()
 
-export function ExecutiveBriefing({ empire, report, now, market }: {
-  empire: Economy; report?: VisitReport; now: number; market: () => void
+export function ExecutiveBriefing({ empire, report, now, market, procurement, contracts }: {
+  empire: Economy; report?: VisitReport; now: number; market: () => void; procurement?: ProcurementBoard; contracts?: () => void
 }) {
+  const orders = empire.management.procurement
+  const eligible = procurement?.acceptsNew && !orders?.active && !orders?.pending && procurement.offers.filter(offer =>
+    offer.closesAt > now && (orders?.reputation ?? 0) >= offer.minimumRep && orders?.usedRound !== offer.round &&
+    procurement.assessment.productionUnitCosts[offer.resource] !== undefined)
   const detail = briefingDetails(empire, now)
   const warningCount = detail.shortages.length + detail.conditions.length + detail.warnings.length
   return <details className="panel executive-brief">
@@ -47,6 +53,14 @@ export function ExecutiveBriefing({ empire, report, now, market }: {
               : `Purchase price reduced ${-item.change}% for an operating input.`}</li>)}</ul>}
         {detail.opportunities.length > 0 && <button className="outline" type="button" onClick={market}>Review market quotes</button>}
       </section>
+      {(orders?.active || orders?.pending || orders?.latest || (eligible && eligible.length > 0)) && <section>
+        <h2>Corporate procurement</h2>
+        {orders?.active && <p>{orders.active.offer.name} is due {when(orders.active.dueAt)}. {reservedUnits(orders)} units reserved, {orders.active.delivered} shipped.</p>}
+        {orders?.pending && <p>Your sealed tender closes {when(orders.pending.offer.closesAt)}.</p>}
+        {orders?.latest && <p>{orders.latest.text}</p>}
+        {eligible && eligible.length > 0 && <p>{eligible.length} open {eligible.length === 1 ? 'opportunity matches' : 'opportunities match'} your installed production and reputation.</p>}
+        <button className="outline" type="button" onClick={contracts}>Review procurement</button>
+      </section>}
       {report?.rank && <section>
         <h2>Net worth ranking</h2>
         <p>{report.rank.latest === report.rank.previous ? 'Position unchanged.' :

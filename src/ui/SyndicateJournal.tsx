@@ -2,6 +2,7 @@ import { businessIds, getBusiness, resourceIds, resources } from '../domain/econ
 import { eventRules } from '../domain/economicEvents'
 import type { EconomicEvent, MarketPublication } from '../domain/economicEvents'
 import { eventModifiers } from '../simulation/eventCalendar'
+import type { ContractOffer } from '../domain/procurement'
 import { MarketTrend } from './MarketTrend'
 
 const printDate = (at: number) => new Date(at).toLocaleString()
@@ -35,7 +36,9 @@ function Story({ event, now }: { event: EconomicEvent; now: number }) {
   </article>
 }
 
-export function SyndicateJournal({ publication, seed, enable }: { publication: MarketPublication; seed?: number; enable?: () => void }) {
+export function SyndicateJournal({ publication, seed, enable, offers, contracts }: {
+  publication: MarketPublication; seed?: number; enable?: () => void; offers?: ContractOffer[]; contracts?: () => void
+}) {
   const { asOf, events } = publication
   const active = events.filter(event => event.beginsAt <= asOf && asOf < event.endsAt)
   const announced = events.filter(event => asOf < event.beginsAt)
@@ -56,6 +59,14 @@ export function SyndicateJournal({ publication, seed, enable }: { publication: M
         {announced.length ? announced.map(event => <Story key={event.beginsAt} event={event} now={asOf} />) :
           <p>No upcoming events have been announced.</p>}
       </section>
+      {offers && offers.length > 0 && <section className="journal-stories">
+        <h2>Procurement notices</h2>
+        {offers.filter(offer => offer.closesAt > asOf).map(offer => <p key={offer.id}>
+          <strong>{offer.name}</strong> · {offer.units} {resources[offer.resource].name.toLowerCase()} per delivery
+          {offer.event && ` · Demand linked to ${offer.event}`}
+        </p>)}
+        <button className="outline" type="button" onClick={contracts}>Open procurement desk</button>
+      </section>}
       <details className="journal-stories">
         <summary>Economic news archive · {archive.length} editions</summary>
         {archive.length ? archive.map(event => <Story key={event.beginsAt} event={event} now={asOf} />) :

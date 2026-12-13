@@ -94,3 +94,9 @@ For local legacy HS256 Auth, `SUPABASE_TEST_JWT_SECRET` can optionally enable an
 Apply the 5B migration before running the new API bundle. Existing and newly created competitive worlds receive an independent calendar with a 12-hour opening grace. Production projections use the server calendar even while the player is away. Journal responses include only events already published. No scheduled jobs, model credentials or additional environment variables are required.
 
 `POST /v1/briefing` accepts a Supabase bearer token and `{"worldId":"…"}`. It settles the caller's own estate, then returns a personal cash-flow report and a rank comparison when recent samples exist. Reports requested within 30 minutes reuse the same visit. The same-origin Vercel route forwards this path alongside economy and rankings. Keep the private calendar and visit tables outside PostgREST.
+
+## Corporate procurement
+
+Apply `20261213073000_corporate_procurement.sql` before rolling out the API bundle. No additional service or browser key is required. The migration sets the initial procurement round for existing worlds and initializes future worlds when their market row is created. Leave the `competitive_private` schema outside PostgREST. The database login continues using only the existing `competitive_engine` role and its narrow function grants.
+
+Start a private world with one player or join one with several members, then open **Contracts** in the estate. Choose a producer before committing. `COMPETITIVE_PROCUREMENT_ENABLED=false` pauses new offers and bids. Existing commitments continue settling under their original terms. Set the flag on the economy service or Vercel function, then restart or redeploy that service. Existing single-player saves are unchanged and contain no imported contract progression.

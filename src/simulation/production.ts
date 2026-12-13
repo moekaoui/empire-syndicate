@@ -4,6 +4,7 @@ import type { PlotId } from '../domain/empire'
 import { automationMs, createSite, dayMs, ownedPlots } from '../domain/management'
 import type { Entry } from '../domain/management'
 import { journalEntries } from './ledger'
+import { nextProcurementAt, settleProcurement } from './procurement'
 import { loanDue, settleElapsedLoan } from './banking'
 import { inspectSite, operateSite } from './site'
 import { runAutomation } from './trading'
@@ -33,7 +34,7 @@ export function hasAutomation(state: Economy) {
   return Object.values(state.management.rules).some(rule => rule.buyEnabled || rule.sellEnabled)
 }
 
-export function settle(state: Economy, now: number, journal?: Entry[], calendarDebt = false): Settlement {
+export function settle(state: Economy, now: number, journal?: Entry[], calendarDebt = false, tenderWon?: boolean): Settlement {
   const result: Settlement = { state, produced: 0, skipped: 0, capped: false }
   if (now <= state.settledAt) return result
 
@@ -58,6 +59,10 @@ export function settle(state: Economy, now: number, journal?: Entry[], calendarD
     }
     const management = updated.management
     if (automatic) management.nextAutomationAt = nextAfter(management.nextAutomationAt, automationMs, cutoff)
+    for (let at = nextProcurementAt(updated, tenderWon); at <= cutoff; at = nextProcurementAt(updated, tenderWon)) {
+      if (calendarDebt) settleElapsedLoan(updated, at - 1)
+      settleProcurement(updated, at, tenderWon)
+    }
     if (management.loan) {
       if (calendarDebt) settleElapsedLoan(updated, cutoff)
       else management.loan.nextDueAt = nextAfter(management.loan.nextDueAt, dayMs, cutoff)
@@ -68,9 +73,10 @@ export function settle(state: Economy, now: number, journal?: Entry[], calendarD
     const current = result.state
     const loanTime = current.management.loan?.nextDueAt ?? Infinity
     const tradeTime = automatic ? current.management.nextAutomationAt : Infinity
-    let at = Math.min(loanTime, tradeTime)
+    const procurementTime = nextProcurementAt(current, tenderWon)
+    let at = Math.min(loanTime, tradeTime, procurementTime)
     let plot: PlotId | undefined
-    // Debt, auto-trade, then plots break ties in that order.
+    // Contract deadlines, debt, auto-trade and plots settle in that order.
     for (const { id } of plots) {
       const building = current.buildings[id]
       if (building && !building.paused && building.nextCycleAt < at) {
@@ -82,7 +88,8 @@ export function settle(state: Economy, now: number, journal?: Entry[], calendarD
 
     const updated = edit()
     if (!plot) {
-      if (at === loanTime) loanDue(updated, at)
+      if (at === procurementTime) settleProcurement(updated, at, tenderWon)
+      else if (at === loanTime) loanDue(updated, at)
       else {
         runAutomation(updated, at)
         updated.management.nextAutomationAt += automationMs
