@@ -1,10 +1,14 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
+import { AlphaFeedback } from './AlphaFeedback'
+import { PasswordRecovery } from './PasswordRecovery'
+import { sendCompetitive } from './competitiveRequest'
 import { AccountForm } from './AccountForm'
 import { onlineClient } from './client'
 import { economyOrigin } from './competitiveConfig'
 import { PlayerProfile } from './PlayerProfile'
 
+const privateAlpha = import.meta.env.VITE_PRIVATE_ALPHA === 'true'
 const CompetitiveGame = lazy(async () => ({ default: (await import('./CompetitiveGame')).CompetitiveGame }))
 
 export default function OnlineMode() {
@@ -12,12 +16,36 @@ export default function OnlineMode() {
   const [session, setSession] = useState<Session | null>()
   const [signingOut, setSigningOut] = useState(false)
   const [error, setError] = useState('')
+  const [recovering, setRecovering] = useState(() => new URLSearchParams(location.search).get('recover') === '1')
+  const [approval, setApproval] = useState<{ player: string; result: 'approved' | 'denied' | 'unavailable' }>()
+  const [attempt, setAttempt] = useState(0)
+  const player = session?.user.id
+  const alphaApproval = approval?.player === player ? approval?.result : undefined
 
   useEffect(() => {
     if (!client) return
-    const { data: { subscription } } = client.auth.onAuthStateChange((_event, current) => setSession(current))
+    const { data: { subscription } } = client.auth.onAuthStateChange((event, current) => {
+      setSession(current)
+      if (event === 'PASSWORD_RECOVERY') setRecovering(true)
+      if (event === 'SIGNED_OUT') {
+        setApproval(undefined)
+        setRecovering(false)
+      }
+    })
     return () => subscription.unsubscribe()
   }, [client])
+
+  useEffect(() => {
+    if (!privateAlpha || !client || !player || !economyOrigin) return
+    let canceled = false
+    const endpoint = `${economyOrigin}/v1/access`
+    void sendCompetitive(client, player, endpoint, {}).then(response => {
+      if (!canceled) setApproval({ player, result: response.ok ? 'approved' : response.status === 403 ? 'denied' : 'unavailable' })
+    }).catch(() => {
+      if (!canceled) setApproval({ player, result: 'unavailable' })
+    })
+    return () => { canceled = true }
+  }, [client, player, attempt])
 
   async function signOut() {
     if (!client || signingOut) return
@@ -32,7 +60,18 @@ export default function OnlineMode() {
   }
 
   const world = new URLSearchParams(location.search).get('world')
-  if (client && session && economyOrigin && world && /^[0-9a-f-]{36}$/i.test(world)) {
+  if (client && session && recovering) {
+    return <main className="online-main">
+      <PasswordRecovery client={client} done={() => {
+        const target = new URL(location.href)
+        target.searchParams.delete('recover')
+        history.replaceState(null, '', target)
+        setRecovering(false)
+      }} />
+    </main>
+  }
+  const canPlay = !privateAlpha || alphaApproval === 'approved'
+  if (client && session && canPlay && economyOrigin && world && /^[0-9a-f-]{36}$/i.test(world)) {
     return <Suspense fallback={<p role="status">Loading competitive play…</p>}>
       <CompetitiveGame key={`${session.user.id}:${world}`} client={client} origin={economyOrigin} player={session.user.id} world={world} />
     </Suspense>
@@ -64,7 +103,18 @@ export default function OnlineMode() {
         {error && <p className="cost-note" role="alert">{error}</p>}
         {client ? (
           session === undefined ? <p role="status">Checking your session…</p>
-            : session ? <PlayerProfile key={session.user.id} client={client} player={session.user.id} />
+            : session ? canPlay ? <>
+              <PlayerProfile key={session.user.id} client={client} player={session.user.id} />
+              {economyOrigin && <section className="panel online-panel"><AlphaFeedback client={client} origin={economyOrigin} player={session.user.id} /></section>}
+            </> : <section className="panel online-panel">
+              <h2>Private alpha</h2>
+              <p role="status">{alphaApproval === 'denied' ? 'Ask the project owner to approve your confirmed email.' :
+                alphaApproval === 'unavailable' || !economyOrigin ? 'Alpha access could not be verified.' : 'Checking alpha access…'}</p>
+              {(alphaApproval || !economyOrigin) && <button className="outline" type="button" onClick={() => {
+                setApproval(undefined)
+                setAttempt(value => value + 1)
+              }}>Retry access check</button>}
+            </section>
               : <AccountForm client={client} />
         ) : (
           <section className="panel online-panel">

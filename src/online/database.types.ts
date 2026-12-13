@@ -220,6 +220,12 @@ export type Database = {
             [_ in never]: never;
         };
         Functions: {
+            "alpha_before_user_created": {
+                Args: {
+                    "event": Json;
+                };
+                Returns: Json;
+            };
             "create_world": {
                 Args: {
                     "p_capacity": number;

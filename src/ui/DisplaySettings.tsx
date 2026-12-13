@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { primeAudio, playFeedback } from './actionFeedback'
 import { GameDialog } from './GameDialog'
 import type { defaultPreferences } from './playerPreferences'
@@ -10,8 +11,8 @@ const choices = [
   { key: 'reduceMotion', name: 'Reduce motion', note: 'Limit motion in the map and interface.' },
 ] as const
 
-export function DisplaySettings({ state, set, systemMotion, close }: {
-  state: Preferences; set: (value: Preferences) => void; systemMotion: boolean; close: () => void
+export function DisplaySettings({ state, set, systemMotion, close, feedback }: {
+  state: Preferences; set: (value: Preferences) => void; systemMotion: boolean; close: () => void; feedback?: ReactNode
 }) {
   return <GameDialog title="Game settings" closing={close}>
     <div className="display-settings">
@@ -30,6 +31,10 @@ export function DisplaySettings({ state, set, systemMotion, close }: {
       {state.hideGuide && <button className="outline" type="button" onClick={() => set({ ...state, hideGuide: false })}>
         Show field guide
       </button>}
+      <details><summary>Install Empire Syndicate</summary>
+        <p>Use Install app in your browser menu. On iPhone or iPad, open the Safari Share menu and choose Add to Home Screen.</p>
+      </details>
+      {feedback}
     </div>
   </GameDialog>
 }

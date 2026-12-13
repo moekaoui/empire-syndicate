@@ -9,6 +9,32 @@
     }
   },
   "rewrites": [
-    { "source": "/v1/:endpoint(economy|rankings|briefing)", "destination": "/api/v1/:endpoint" }
+    {
+      "source": "/v1/:endpoint(economy|rankings|briefing|access|feedback)",
+      "destination": "/api/v1/:endpoint"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=()"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+        }
+      ]
+    }
   ]
 }
