@@ -3,34 +3,29 @@ import { marketEventsConfig } from '../domain/economicEvents'
 import { saveKey } from '../persistence/localSave'
 import type { Action } from '../simulation/actions'
 import { createLocalSession } from './localSession'
-
-// Resolve localStorage per operation so blocked storage fails inside the adapter.
-const browserStorage = {
-  getItem: (key: string) => window.localStorage.getItem(key),
-  setItem: (key: string, value: string) => window.localStorage.setItem(key, value),
-}
-
-function withSaveLock<T>(run: () => T): Promise<T> {
-  if (navigator.locks) return navigator.locks.request(saveKey, () => run())
-  return Promise.resolve().then(run)
-}
+import { createBrowserSave } from './browserSave'
 
 export function useEmpire() {
-  const [session] = useState(() => {
+  const [{ session, commit }] = useState(() => {
     const now = Date.now()
     const seed = crypto.getRandomValues(new Uint32Array(1))[0]!
-    return createLocalSession(browserStorage, now, { seed, startsAt: now + marketEventsConfig.openingGraceMs })
+    const browser = createBrowserSave()
+    return { session: createLocalSession(browser.storage, now, { seed, startsAt: now + marketEventsConfig.openingGraceMs }), commit: browser.commit }
   })
   const [snapshot, setSnapshot] = useState(session.initial)
   const [feedback, setFeedback] = useState<{ text: string; error: boolean }>()
   const [offline, setOffline] = useState<ReturnType<typeof session.run>['offline']>()
 
-  const run = useCallback((action?: Action, visit = false, enableMarket = false) => withSaveLock(() => {
-    const result = session.run(Date.now(), action, visit, enableMarket)
-    setSnapshot(result)
-    if (result.offline) setOffline(result.offline)
-    return result.error
-  }).catch(() => 'The local save lock is unavailable. Try again.'), [session])
+  const run = useCallback(async (action?: Action, visit = false, enableMarket = false) => {
+    try {
+      const result = await commit(() => session.run(Date.now(), action, visit, enableMarket))
+      setSnapshot(result)
+      if (result.offline) setOffline(result.offline)
+      return result.error
+    } catch {
+      return 'The local save transaction is unavailable. Try again.'
+    }
+  }, [commit, session])
 
   useEffect(() => {
     function refresh() {
