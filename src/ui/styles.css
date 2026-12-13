@@ -232,3 +232,206 @@ h2 { font-size: 1rem; }
 .ranking-chart { display: block; width: 100%; max-width: 48rem; height: auto; }
 .rank-profile { margin: 0; }
 .competitive-debt { padding: 0.75rem 1rem; }
+
+@font-face {
+  font-family: 'Barlow Condensed';
+  src: url('/fonts/barlow-condensed-bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  color: #edf3ec;
+  background: #0b151f;
+  --panel: #14222e;
+  --border: #314553;
+  --muted: #b0c2c8;
+  --green: #96e0b9;
+  --gold: #f1ca86;
+  --display: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
+  --frame: min(1232px, calc(100% - 28px));
+}
+
+body {
+  background: radial-gradient(ellipse at 32% 0%, #172b3a 0, #0c1722 48%, #0a141f 85%);
+  min-height: 100vh;
+}
+main { width: var(--frame); }
+h1, .dialog-heading h2 { font-family: var(--display); font-weight: 700; letter-spacing: .012em; }
+h1 { font-size: clamp(2.35rem, 6vw, 4.1rem); line-height: .98; }
+.eyebrow { color: #b8d8c9; letter-spacing: .13em; }
+.panel { background: linear-gradient(150deg, #192a37, var(--panel) 72%); border-radius: 13px; }
+.topbar {
+  min-height: 58px;
+  padding: 6px max(14px, calc((100% - 1232px) / 2));
+  background: #101d29;
+}
+.brand { display: flex; align-items: center; gap: 6px; font-family: var(--display); font-size: clamp(1.17rem, 4.3vw, 1.6rem); letter-spacing: .025em; }
+.brand-icon {
+  display: inline-grid; place-items: center; width: 30px; height: 30px; margin: 0;
+  border: 1px solid #7c684b; border-radius: 7px;
+  background: linear-gradient(140deg, #3d382f, #222e31); color: var(--gold);
+  font: 700 .98rem/1 system-ui, sans-serif;
+}
+.mode-switch { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.mode-link { color: #b7dec9; text-underline-offset: 3px; white-space: nowrap; }
+.icon-button { display: grid; place-items: center; width: 44px; min-width: 44px; padding: 0; font-size: 1.1rem; }
+.game-shell .mode-switch .local { display: none; }
+.navigation { padding: 5px 6px max(5px, env(safe-area-inset-bottom)); background: #111f2c; }
+.navigation button { min-height: 48px; border-radius: 9px; gap: 2px; font-size: .71rem; font-weight: 600; }
+.navigation button span { color: #adc2c7; }
+.navigation button[aria-current] {
+  background: linear-gradient(140deg, #27443f, #193131); color: #d0f0dd;
+  box-shadow: inset 0 1px #587864;
+}
+.navigation button[aria-current] span { color: var(--gold); }
+.game-main { padding-top: 17px; }
+.district-heading { margin-bottom: 13px; gap: 7px; align-items: center; flex-wrap: nowrap; }
+.district-heading .rename-button { flex: 0 0 auto; font-size: .73rem; padding: 7px 8px; }
+.empire-stats {
+  grid-template-columns: 1fr 1fr .84fr; gap: 6px; margin-bottom: 11px;
+}
+.empire-stats div { padding: 8px 7px; border-radius: 9px; background: linear-gradient(140deg, #1d303c, #162633); }
+.empire-stats div:last-child { grid-column: auto; }
+.empire-stats dt { font-size: .67rem; white-space: nowrap; }
+.empire-stats dd { font-family: var(--display); font-size: clamp(1.1rem, 4.8vw, 2rem); white-space: nowrap; }
+.empire-stats div:nth-child(2) dd { color: #b5e7c9; }
+.empire-stats small { display: inline-block; font-family: system-ui, sans-serif; font-size: .61rem; white-space: nowrap; }
+.empire-stats dd { white-space: normal; overflow-wrap: anywhere; }
+.dashboard { grid-template-areas: 'map' 'guide' 'plots'; gap: 10px; }
+.map-panel { grid-area: map; overflow: hidden; border-color: #48605b; }
+.plots-panel { grid-area: plots; }
+.dashboard .field-guide { grid-area: guide; }
+.map-panel .panel-head { padding: 10px 12px; background: linear-gradient(90deg, #213a3e, #172a36 75%); }
+.panel-head h2, .catalog-heading h2 { font-family: var(--display); font-size: 1.46rem; letter-spacing: .028em; }
+.map-panel .panel-head span { color: #c5d5d2; font-size: .65rem; }
+.map { height: clamp(278px, 80vw, 373px); background: #293e43; }
+.map-region {
+  background: #182c33; border-color: #6d8a78; padding: 5px 8px; color: #e5ebcf;
+  font-size: .59rem; letter-spacing: .11em;
+}
+.map-controls button { border-radius: 9px; background: #172c36; border-color: #617b76; }
+.map-footer {
+  flex-wrap: wrap; justify-content: space-between; gap: 6px; padding: 8px 10px;
+  border-top: 1px solid #3c535b; color: #d4e0da; background: #172934;
+}
+.map-legend { display: inline-flex; align-items: center; gap: 4px; font-size: .65rem; white-space: nowrap; }
+.map-legend b, .plot-chip { display: grid; place-items: center; width: 17px; height: 17px; border-radius: 4px; background: #22343c; color: var(--gold); font-weight: 750; }
+.map-legend.active b, .plot-chip.active { color: var(--green); }
+.map-legend.paused b, .plot-chip.paused { color: #cbd6e0; }
+.map-legend.shortage b, .plot-chip.shortage { color: #ffc09e; }
+.plot-list button { background: #172a37; min-height: 49px; }
+.plot-list button[aria-pressed='true'] { background: #254438; border-color: #6b9d81; }
+.plot-row-name { flex: 1; min-width: 0; }
+.plot-chip { flex: 0 0 auto; font-size: .72rem; border: 1px solid #51636a; }
+.plot-detail {
+  border-radius: 10px; padding: 11px; margin-bottom: 9px;
+  background: linear-gradient(160deg, #213742, #152632 66%);
+}
+.plot-detail > strong { font-family: var(--display); font-size: 1.6rem; letter-spacing: .015em; line-height: 1.1; }
+.primary { background: linear-gradient(160deg, #a5e8c6, #78c8a0); border-color: #90cbac; color: #132923; }
+.outline { background: #172835; border-color: #456071; }
+.outline:hover { background: #213b43; }
+.field-guide summary {
+  display: flex; gap: 7px; justify-content: space-between; align-items: center; min-height: 45px;
+  padding: 8px 11px; cursor: pointer; font-weight: 700; color: #d5ecdf;
+}
+.field-guide summary::after { content: '+'; margin-left: 3px; color: var(--gold); }
+.field-guide[open] summary::after { content: '−'; }
+.field-guide summary small { color: var(--muted); margin-left: auto; font-size: .68rem; text-align: right; }
+.guide-body { display: grid; gap: 8px; padding: 0 11px 11px; font-size: .83rem; color: var(--muted); }
+.guide-body ol { display: grid; gap: 6px; margin: 0; padding-left: 24px; }
+.guide-body li small { display: block; }
+.guide-done strong::after { content: ' ✓'; color: var(--green); }
+.guide-body li[aria-current] strong { color: var(--gold); }
+.quiet-button { background: transparent; border: 0; color: var(--muted); text-decoration: underline; }
+.catalog-heading, .business-card-head { display: flex; align-items: center; gap: 9px; }
+.catalog-heading { justify-content: space-between; margin: 13px 0 7px; color: #dce8df; }
+.catalog-heading span { color: var(--muted); font-size: .8rem; }
+.industry-glyph { display: grid; place-items: center; width: 38px; height: 36px; border-radius: 7px; background: #213847; font-size: 1.35rem; border: 1px solid #48616b; }
+.business-card h2 { font-family: var(--display); font-size: 1.45rem; letter-spacing: .02em; }
+.business-card { align-content: start; padding: 13px; }
+.business-card .primary { width: 100%; }
+.build-site { margin: 10px 0; }
+.game-dialog {
+  width: min(410px, calc(100% - 32px)); max-height: calc(100dvh - 32px); overflow: auto;
+  color: #eff5ed; background: linear-gradient(155deg, #253c46, #13232f 68%);
+  border: 1px solid #6c887c; border-radius: 17px; padding: 14px;
+  box-shadow: 0 20px 65px #071018a0;
+}
+.game-dialog::backdrop { background: #070f19bc; }
+.dialog-heading, .dialog-actions, .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dialog-heading h2 { font-size: 1.9rem; }
+.dialog-heading button { min-width: 44px; font-size: 1.2rem; }
+.dialog-actions { margin-top: 12px; justify-content: end; }
+.purchase-detail { color: var(--muted); margin-top: 8px; font-size: .88rem; }
+.purchase-cost { margin-top: 10px; }
+.purchase-cost dd { color: var(--gold); }
+.blueprint-model {
+  display: grid; place-items: center; min-height: 105px; margin: 8px 0; overflow: hidden; border-radius: 8px;
+  background: repeating-linear-gradient(30deg, #354e58 0 1px, transparent 1px 14px), repeating-linear-gradient(-30deg, #354e58 0 1px, #1d3341 1px 14px);
+}
+.setting-row { min-height: 56px; padding: 7px 0; border-bottom: 1px solid var(--border); }
+.setting-row small { display: block; color: var(--muted); }
+.setting-row input { width: 24px; height: 24px; margin: 9px; accent-color: var(--green); }
+.game-toast {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; position: fixed;
+  inset: auto 12px calc(65px + env(safe-area-inset-bottom)) auto; z-index: 4; max-width: min(420px, calc(100vw - 24px));
+  background: #172f34; color: #e9f5ec; border: 1px solid #689583; border-radius: 10px;
+  padding-left: 12px; box-shadow: 0 7px 24px #08131abc; font-size: .87rem;
+  animation: toast-in 160ms ease-out both;
+}
+.game-toast button { background: transparent; border: 0; min-width: 44px; font-size: 1.1rem; }
+.game-toast .toast-icon { color: var(--green); font-weight: 800; }
+.toast-error { background: #422b27; border-color: #ac755f; }
+.toast-error .toast-icon { color: #ffc39d; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+@keyframes toast-in { from { opacity: .35; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+.game-shell[data-motion='reduced'] *, .game-shell[data-motion='reduced'] *::before, .game-shell[data-motion='reduced'] *::after {
+  animation: none !important; transition: none !important; scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
+}
+@media (min-width: 750px) {
+  .game-shell .mode-switch .local { display: flex; }
+  .game-main { padding-top: 24px; }
+  .navigation { padding: 6px max(14px, calc((100% - 1232px) / 2)); }
+  .navigation button { padding: 0 15px; font-size: .84rem; min-height: 43px; gap: 7px; }
+  .district-heading .rename-button { padding: 8px 12px; font-size: .86rem; }
+  .empire-stats { gap: 8px; margin-bottom: 14px; }
+  .empire-stats div { padding: 8px 14px; }
+  .empire-stats dt { font-size: .74rem; }
+  .empire-stats small { font-size: .75rem; }
+  .dashboard { grid-template-areas: 'map plots' 'guide plots'; grid-template-rows: auto 1fr; gap: 10px 12px; }
+  .map { height: clamp(405px, 32vw, 470px); }
+  .map-footer { justify-content: flex-start; gap: 14px; }
+  .game-toast { inset: auto 20px 20px auto; }
+}
+
+.finance-flow { margin-bottom: 13px; }
+.finance-meter { display: grid; gap: 4px; width: 100%; }
+.finance-meter div { display: flex; justify-content: space-between; gap: 8px; font-size: .82rem; }
+.finance-meter strong { font-variant-numeric: tabular-nums; }
+.finance-meter meter { width: 100%; height: 11px; appearance: none; }
+.finance-meter meter::-webkit-meter-bar { background: #10202b; border: 0; }
+.finance-meter meter::-webkit-meter-optimum-value { background: #84d0a9; }
+.finance-meter meter.expenses::-webkit-meter-optimum-value { background: #dfae75; }
+.finance-meter meter::-moz-meter-bar { background: #84d0a9; }
+.finance-meter meter.expenses::-moz-meter-bar { background: #dfae75; }
+.finance-flow p { font-size: .8rem; }
+.chart-latest { display: flex; gap: 7px; align-items: baseline; }
+.chart-latest strong { color: var(--gold); font-family: var(--display); font-size: 1.5rem; }
+.ranking-chart { background: #142934; border: 1px solid #3d5964; border-radius: 9px; }
+.rankings-table tbody tr:nth-child(odd) { background: #192e3a; }
+.rankings-table th button { border: 0; background: transparent; color: var(--green); text-align: left; }
+.rankings-table th button[aria-pressed] { text-underline-offset: 4px; }
+.rankings-table th button[aria-pressed='true'] { text-decoration: underline; color: var(--gold); }
+.plot-detail .site-condition { border-radius: 6px; padding: 7px 8px; background: #2c3334; color: #ffceaa; }
+.plot-detail .site-condition.ready-status { background: #27423c; color: #bceacd; }
+.navigation button, .outline, .primary { transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease; }
+.blueprint-model canvas { display: block; width: 210px; height: 105px; max-width: 100%; }

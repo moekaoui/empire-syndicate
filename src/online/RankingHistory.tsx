@@ -5,6 +5,7 @@ import type { RankSample } from './rankingProtocol'
 
 const metrics = ['netWorth', 'profit', 'revenue'] as const
 type ChartMetric = typeof metrics[number]
+const compactMoney = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 })
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' })
 
 export function RankingHistory({ samples }: { samples: RankSample[] }) {
@@ -26,7 +27,8 @@ export function RankingHistory({ samples }: { samples: RankSample[] }) {
       plot.left + (plot.right - plot.left) * (at - first.at) / (last.at - first.at)
 
     context.clearRect(0, 0, chart.width, chart.height)
-    context.font = '17px system-ui'
+    context.font = '22px system-ui'
+    context.lineWidth = 1.5
     context.strokeStyle = '#345046'
     context.fillStyle = '#b8c8c7'
     for (const value of new Set([maximum, minimum])) {
@@ -35,7 +37,7 @@ export function RankingHistory({ samples }: { samples: RankSample[] }) {
       context.moveTo(plot.left, y)
       context.lineTo(plot.right, y)
       context.stroke()
-      context.fillText(money(value), 9, y + 5, plot.left - 16)
+      context.fillText(compactMoney.format(value / 100), 9, y + 5, plot.left - 16)
     }
     context.fillText(date.format(first.at), plot.left, chart.height - 9)
     if (first.at !== last.at) {
@@ -66,6 +68,7 @@ export function RankingHistory({ samples }: { samples: RankSample[] }) {
         {metrics.map(id => <option key={id} value={id}>{rankingMetrics[id]}</option>)}
       </select></label>
       {samples.length ? <>
+        <p className="chart-latest">{rankingMetrics[metric]} <strong>{money(samples.at(-1)![metric])}</strong></p>
         <canvas className="ranking-chart" width={720} height={220} ref={canvas}
           aria-label={`${rankingMetrics[metric]} history. See the data table below.`} role="img" />
         <details>
