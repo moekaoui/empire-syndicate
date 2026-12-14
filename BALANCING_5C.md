@@ -57,3 +57,7 @@ The eight paired worlds had a day-365 net-worth change between -0.04% and +1.01%
 - The 20-player worlds produced 86 resolved awards from 352 bids. The smaller worlds with one bidding specialist produced the same number of awards with far fewer losing commitments. Database cases independently verified price, reputation and tie order.
 - The passive stress policy accepted available contracts and left them unreserved. It earned no procurement cash and paid about $11,200 in forfeitures per estate. Skipping procurement avoids those losses altogether.
 - No portfolio's contracts produced runaway growth in these seeds. Reserve eligibility, bonds and the round limit provide useful protections. The reputation cap was reachable for regular suppliers in these portfolios, so future procurement tiers should test whether another reputation unlock adds a decision before raising the cap.
+
+## Private alpha playtesting priorities
+
+Keep the existing provisional cadence and payouts during the first human playtests. Track offers seen, acceptance, completion and default by type and world size. Compare realized proceeds after handling, forfeitures and production against the NPC sale alternative and note reinvestment delayed by held stock. Ask testers what caused them to skip a contract or lose a delivery. Include new players and players who choose standard production and trade without procurement. Revisit frequency or profitability only once the observations explain the friction.

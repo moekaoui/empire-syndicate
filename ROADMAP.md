@@ -11,6 +11,7 @@
    - **5A. Visual identity and player experience:** illustrated industrial district, mobile interface, staged feedback, display and sound preferences, guided opening and browser performance checks.
    - **5B. Living economy and CEO briefings:** shared economic events, the Syndicate Journal and data-backed return briefings.
    - **5C. Corporate contracts and competitive bidding:** optional NPC orders, sealed tenders, scheduled agreements, and corporate reputation.
+   - **5C.5. Private alpha deployment readiness:** owner runbook, protected access, request limits, PWA verification, feedback, and recovery drills.
    - **5D. Corporate identity and headquarters.**
    - **5E. Research and specialization.**
    - **5F. Corporate rivalries and weekly challenges.**
@@ -30,3 +31,7 @@ These are design candidates for later milestones.
 | IV · Advanced manufacturing | Precision robotics, specialty alloys, and aerospace components | Stage large projects, commit plant capacity to longer contracts, and budget for refurbishment and supply interruptions. |
 
 Tie access to productive prerequisites and investments. Before implementing a tier, test payback and exit costs, estimate the time until choices repeat, and rerun the established progression profiles. Late-game capital design should keep multiple viable paths after the final logistics hub.
+
+## Private alpha contract playtesting
+
+Track how frequently humans encounter, accept, complete or default on each contract type. Compare realized contract profit and cash timing with ordinary NPC sales, including reserving inventory and reinvesting late. Include half-empty and full worlds, new estates, and players who voluntarily skip procurement. Use observed results before changing contract cadence, pricing, bonds or reputation thresholds.

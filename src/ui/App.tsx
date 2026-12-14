@@ -66,7 +66,7 @@ type GameModel = Pick<ReturnType<typeof useEmpire>,
 
 export function Game({ model, competitive }: {
   model: GameModel
-  competitive?: { netWorth: number; online: boolean; notice: ReactNode; ranks: ReactNode; marketNow: number; procurement?: ProcurementBoard; procure?: Procure }
+  competitive?: { netWorth: number; online: boolean; notice: ReactNode; ranks: ReactNode; marketNow: number; procurement?: ProcurementBoard; procure?: Procure; feedbackForm?: ReactNode }
 }) {
   const { status, now, dispatch: apply, feedback, offline, dismissOffline } = model
   const publication = model.market ?? { enabled: false, asOf: now, events: [] }
@@ -256,7 +256,7 @@ export function Game({ model, competitive }: {
       </main>
       <GameToast message={feedback?.error ? feedback : objective ?? feedback} />
       {settings && <DisplaySettings state={preferences} systemMotion={systemMotion}
-        set={setPreferences} close={() => setSettings(false)} />}
+        set={setPreferences} feedback={competitive?.feedbackForm} close={() => setSettings(false)} />}
       {purchase && <PurchaseDialog empire={empire} now={now} action={purchase.action}
         confirm={() => perform(purchase.action, purchase.text)} close={ok => {
           purchase.settle(ok)

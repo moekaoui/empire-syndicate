@@ -3,7 +3,9 @@ import type { FormEvent } from 'react'
 import type { OnlineClient } from './client'
 
 export function AccountForm({ client }: { client: OnlineClient }) {
-  const [register, setRegister] = useState(false)
+  const [mode, setMode] = useState<'signin' | 'register' | 'reset'>('signin')
+  const register = mode === 'register'
+  const reset = mode === 'reset'
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -18,9 +20,14 @@ export function AccountForm({ client }: { client: OnlineClient }) {
     setError('')
     setNotice('')
     try {
-      if (register) {
+      const redirectTo = new URL('/?mode=online', window.location.origin).href
+      if (reset) {
+        const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: `${redirectTo}&recover=1` })
+        if (error && (!error.status || error.status >= 500 || error.status === 429)) setError('The recovery request could not be submitted. Try again later.')
+        else setNotice('If an account can be recovered, open the email link in this browser.')
+      } else if (register) {
         const { error, data } = await client.auth.signUp({
-          email, password, options: { emailRedirectTo: new URL('/?mode=online', window.location.origin).href },
+          email, password, options: { emailRedirectTo: redirectTo },
         })
         if (error) setError(error.message)
         else if (!data.session) setNotice('Check your email and open the confirmation link in this browser.')
@@ -37,20 +44,26 @@ export function AccountForm({ client }: { client: OnlineClient }) {
 
   return (
     <section className="panel online-panel auth-panel">
-      <h2>{register ? 'Create a player account' : 'Sign in to play online'}</h2>
+      <h2>{reset ? 'Recover your account' : register ? 'Create a player account' : 'Sign in to play online'}</h2>
       <form className="management-form" onSubmit={event => void submit(event)}>
         <label>Email <input name="email" type="email" autoComplete="email" required /></label>
-        <label>Password <input name="password" type="password" key={String(register)}
-          minLength={register ? 6 : undefined} autoComplete={register ? 'new-password' : 'current-password'} required /></label>
-        <button type="submit" className="primary" disabled={busy}>{register ? 'Create account' : 'Sign in'}</button>
+        {!reset && <label>Password <input name="password" type="password" key={String(register)}
+          minLength={register && import.meta.env.VITE_PRIVATE_ALPHA === 'true' ? 12 : register ? 6 : undefined}
+          autoComplete={register ? 'new-password' : 'current-password'} required /></label>}
+        <button type="submit" className="primary" disabled={busy}>{reset ? 'Send recovery link' : register ? 'Create account' : 'Sign in'}</button>
       </form>
       {error && <p className="cost-note" role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
       <button type="button" className="outline" disabled={busy} onClick={() => {
-        setRegister(!register)
+        setMode(mode === 'signin' ? 'register' : 'signin')
         setNotice('')
         setError('')
-      }}>{register ? 'Back to sign in' : 'Create an account'}</button>
+      }}>{mode === 'signin' ? 'Create an account' : 'Back to sign in'}</button>
+      {mode === 'signin' && <button type="button" className="outline" disabled={busy} onClick={() => {
+        setMode('reset')
+        setNotice('')
+        setError('')
+      }}>Forgot password</button>}
     </section>
   )
 }

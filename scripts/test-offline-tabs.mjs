@@ -1,9 +1,12 @@
+/* global localStorage, Storage */
 import assert from 'node:assert/strict'
+import { log } from 'node:console'
+import { env } from 'node:process'
 
-const { chromium } = await import(process.env.EMPIRE_PLAYWRIGHT ?? 'playwright')
-const url = process.env.EMPIRE_BROWSER_URL ?? 'http://127.0.0.1:4173/'
+const { chromium } = await import(env.EMPIRE_PLAYWRIGHT ?? 'playwright')
+const url = env.EMPIRE_BROWSER_URL ?? 'http://127.0.0.1:4173/'
 const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM_PATH,
+  executablePath: env.CHROMIUM_PATH,
   args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 })
 const key = 'empire-syndicate.save'
@@ -51,7 +54,7 @@ try {
       for (const page of [first, second]) await page.getByText('498', { exact: false }).first().waitFor()
       assert.equal(await notice(first).count() + await notice(second).count(), 0)
       assert.equal(await saved(first), settlement)
-      console.log(`${width}px: one saved offline settlement and one notice across two tabs and reloads`)
+      log(`${width}px: one saved offline settlement and one notice across two tabs and reloads`)
     } finally {
       await context.close()
     }

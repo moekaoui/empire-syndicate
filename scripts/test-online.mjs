@@ -759,6 +759,100 @@ test('online foundation with real Auth, REST and PostgreSQL', { timeout: 180_000
       assert.ok(events > 120)
       context.diagnostic(`11 plots, ${events} events persisted, ${milliseconds.toFixed(1)} ms end to end`)
     })
+    await t.test('enforces approved confirmed accounts in authenticated RPCs and old and new API entry points', async () => {
+      const world = await createWorld(host, 'Alpha membership gate', 2)
+      assert.equal((await join(member, world.invite_code)).data, world.world_id)
+      const id = world.world_id
+      const access = (account, endpoint, body) => globalThis.fetch(`${economyAddress}/v1/${endpoint}`, {
+        method: 'POST', headers: { Authorization: `Bearer ${account.token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      sql(`insert into competitive_private.alpha_testers(email) values ('${host.email}');
+        update competitive_private.alpha_settings set required = true;`)
+      try {
+        assert.equal((await access(host, 'access', {})).status, 200)
+        assert.equal((await access(member, 'access', {})).status, 403)
+        assert.equal((await command(member, id)).status, 403)
+        assert.equal((await access(member, 'rankings', { worldId: id })).status, 403)
+        assert.equal((await access(member, 'briefing', { worldId: id })).status, 403)
+        assert.equal((await access(member, 'feedback', { category: 'bug', message: 'Disallowed feedback text', requestId: randomUUID() })).status, 403)
+        const locked = await member.api.from('competitive_empires').select('world_id').eq('world_id', id)
+        assert.deepEqual(locked.data, [])
+        assert.equal(locked.error, null)
+        assert.equal((await member.api.rpc('save_player_profile', { p_display_name: 'Revoked member' })).error.code, '42501')
+        assert.equal((await join(member, world.invite_code)).error.code, '42501')
+        assert.ok(await execute(host, id))
+        assert.equal(sql(`select (
+          has_table_privilege('authenticated', 'competitive_private.alpha_testers', 'select') or
+          has_table_privilege('authenticated', 'competitive_private.alpha_feedback', 'select') or
+          has_table_privilege('competitive_engine', 'competitive_private.alpha_feedback', 'select') or
+          has_function_privilege('competitive_engine', 'competitive_private.lock_economy_unchecked_alpha(uuid,uuid,uuid)', 'execute') or
+          has_function_privilege('authenticated', 'public.alpha_before_user_created(jsonb)', 'execute')
+        )::int;`), '0')
+        assert.equal(sql(`select public.alpha_before_user_created(jsonb_build_object('user',jsonb_build_object('email','${host.email}')))::text;`), '{}')
+        assert.equal(sql(`select public.alpha_before_user_created(jsonb_build_object('user',jsonb_build_object('email','${member.email}')))->'error'->>'http_code';`), '403')
+        assert.equal(sql(`do $$
+          begin
+            perform competitive_private.lock_economy('${member.id}','${id}',null);
+            raise exception 'Previous API entry point accepted a revoked member';
+          exception when insufficient_privilege then null;
+          end $$; select 1;`), '1')
+        if (env.SUPABASE_TEST_ALPHA_HOOK === 'true') {
+          const approvedEmail = `${tag}-pending@example.com`
+          const deniedEmail = `${tag}-denied@example.com`
+          sql(`insert into competitive_private.alpha_testers(email) values ('${approvedEmail}');`)
+          const auth = client().auth
+          const password = `U!9-${randomUUID()}`
+          const denied = await auth.signUp({ email: deniedEmail, password })
+          assert.match(denied.error?.message ?? '', /approved alpha testers/)
+          const approved = await auth.signUp({ email: approvedEmail, password })
+          assert.equal(approved.error, null)
+          assert.equal(approved.data.session, null)
+          await activate(approvedEmail)
+          const confirmed = await auth.signInWithPassword({ email: approvedEmail, password })
+          assert.equal(confirmed.error, null)
+          assert.ok(confirmed.data.session)
+          assert.equal((await access({ token: confirmed.data.session.access_token }, 'access', {})).status, 200)
+        }
+        sql(`update competitive_private.alpha_settings set paused = true;`)
+        assert.equal((await access(host, 'access', {})).status, 503)
+        assert.deepEqual((await host.api.from('worlds').select('id').eq('id', id)).data, [])
+        sql(`update competitive_private.alpha_settings set paused = false;
+          delete from competitive_private.alpha_testers where email = '${host.email}';`)
+        assert.equal((await access(host, 'access', {})).status, 403)
+        assert.equal((await host.api.rpc('revoke_world_invite', { p_world_id: id })).error.code, '42501')
+      } finally {
+        sql(`update competitive_private.alpha_settings set required = false, paused = false;
+          delete from competitive_private.alpha_testers where email like '${tag}%';`)
+      }
+      assert.equal(sql(`select competitive_private.admit_alpha_request('${host.id}','read',true);`), 'configuration')
+    })
+
+    await t.test('stores private feedback once and limits requests across concurrent clients', async () => {
+      const submit = (report, token = host.token, type = 'application/json') =>
+        globalThis.fetch(`${economyAddress}/v1/feedback`, { method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': type },
+          body: JSON.stringify(report),
+        })
+      const report = { category: 'bug', message: 'Mobile contract detail did not refresh.', requestId: randomUUID() }
+      assert.equal((await submit(report, 'invalid.token')).status, 401)
+      assert.equal((await submit(report, host.token, 'text/plain')).status, 415)
+      assert.equal((await submit({ ...report, cashCents: 99 })).status, 400)
+      assert.equal((await submit({ ...report, message: 'a'.repeat(4200) })).status, 413)
+      const replies = await Promise.all([submit(report), submit(report)])
+      for (const reply of replies) {
+        assert.equal(reply.status, 200)
+        assert.match(reply.headers.get('x-request-id'), /^[0-9a-f-]{36}$/)
+        assert.equal((await reply.json()).id, report.requestId)
+      }
+      assert.equal((await submit({ ...report, message: 'This conflicts with the stored request.' })).status, 409)
+      assert.equal(sql(`select count(*) from competitive_private.alpha_feedback where report_id = '${report.requestId}';`), '1')
+      const more = await Promise.all(Array.from({ length: 5 }, () => submit({ ...report, requestId: randomUUID() })))
+      assert.equal(more.filter(reply => reply.status === 200).length, 2)
+      assert.equal(more.filter(reply => reply.status === 429).length, 3)
+      assert.equal(more.find(reply => reply.status === 429).headers.get('retry-after'), '3600')
+    })
+
   }
 
   await t.test('logs out the current client session', async () => {

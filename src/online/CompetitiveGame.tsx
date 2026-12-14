@@ -1,3 +1,4 @@
+import { AlphaFeedback } from './AlphaFeedback'
 import type { ProcurementAction } from '../domain/procurement'
 import type { VisitReport } from '../domain/briefing'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -177,6 +178,7 @@ export function CompetitiveGame({ client, origin, player, world }: {
     market: snapshot.market, report, feedback, offline, dismissOffline: () => setOffline(undefined),
   }} competitive={{
     procurement: snapshot.procurement, procure: request,
+    feedbackForm: <AlphaFeedback client={client} origin={origin} player={player} />,
     netWorth: snapshot.netWorth, online: !connection, notice: retry,
     marketNow: snapshot.now + Math.max(0, Math.floor(tick - snapshot.receivedAt)),
     ranks: <WorldRankings client={client} origin={origin} player={player} world={world} />,

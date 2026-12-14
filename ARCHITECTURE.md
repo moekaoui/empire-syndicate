@@ -42,3 +42,11 @@ Estate commands post an integer-cent performance bond, move estate-produced inve
 PostgreSQL stores sealed bids in a private schema. A tender row lock serializes submissions against awards. The final ordering uses lowest price, highest reputation at submission, then a stable draw keyed by the private world seed. The browser sees its own bid and award status. It has zero SQL privileges on bid rows and tender functions.
 
 Settlement runs obligations at historical timestamps, including before the production cutoff. An already reserved shipment can clear while the player is away. The server creates no production outside the normal 24-hour catch-up window. Rankings project the same contracts at a shared cutoff without writing another player's estate. Tender decisions can be finalized on demand through either path.
+
+## Private alpha
+
+The deployment uses two access boundaries. Vercel protects the Preview itself. Supabase requires confirmed accounts whose email appears in an owner-managed table. Restrictive RLS gates direct reads and the lobby RPCs gate mutations. Private economic RPCs independently enforce the gate, including after an application rollback. Account approval and world membership are separate permissions. The owner can pause database access without deleting the allowlist.
+
+Every competitive HTTP request uses Auth verification and a separate PostgreSQL admission transaction, with per-account windows shared by warm instances. The economy still owns its existing transaction and idempotency receipts. Feedback has an independent private table and idempotent IDs. Logs contain request references, endpoint classifications, timings and statuses. The PWA keeps its shell available offline and never substitutes that shell for API replies.
+
+The device-local save uses an IndexedDB transaction for cross-tab settlement. The previous localStorage key remains a migration source and compatibility mirror. Only one committed return transaction emits the offline catch-up notice.
