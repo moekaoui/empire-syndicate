@@ -12,7 +12,7 @@
 | Browser gameplay | Real Auth and database at 390px and 1440px through the compiled frontend and same-origin routing, including session refresh, cross-device estate state, procurement, world isolation and feedback replay. A separate browser run confirmed password recovery, re-login with the new password and revocation of an existing authorized session. The local gameplay and PWA suites cover migration, map input, production, trade, the offline cap and offline reload. |
 | Installability | Manifest start URL, scope, icons and service-worker registration were checked. Chromium installability was tested in a persistent profile. Apple hardware installation remains a tester acceptance check. |
 | Restore rehearsal | Applied every migration to an isolated PostgreSQL database and restored a filtered logical snapshot in dependency order. Source and destination matched 38 Auth users and identities, 54 estates, 50 action receipts and 64 financial rows. The captured backup had zero sealed bids and feedback rows. Managed Supabase restore privileges and password sign-in on a restored hosted project remain acceptance checks. |
-| Security review | Credential signature scan of source files found no matches. Production dependency audit found zero vulnerabilities. The full audit found four moderate advisories in the build-only Workbox glob/minimatch chain. npm’s automatic fix would make a breaking PWA plugin downgrade, so the current build stack remains pinned. Its glob inputs are checked-in build settings and filesystem paths. |
+| Security review | Credential signature scan of source files found no matches. Production dependency audit found zero vulnerabilities. The review cleared all four moderate advisories in the build-only Workbox glob/minimatch chain. The full npm audit now reports zero vulnerabilities. |
 | Economy | The approval controls, logging and feedback do not change prices, production, starting capital, freight, deadlines or contract terms. The regenerated 365-day progression output matched the approved baseline byte for byte. Human contract cadence and profitability are alpha study priorities. |
 
 The lean local 20-player stress run measured about 2.45 seconds total for 20 concurrent purchases, 1.32 seconds for simultaneous builds, 124 ms for a cold leaderboard, and 252 ms for the 11-plot capped offline settlement. Under the local proxy these are diagnostic wall times. They do not estimate production capacity.
@@ -32,3 +32,18 @@ Check the live plan terms, regions and protection behavior before authorizing ac
 ## Owner acceptance
 
 The implementation and local acceptance suite are ready for a protected owner-run deployment. The target Supabase project and Vercel environment still need approval, private routing, SMTP validation, an isolated managed restore and measurement against the chosen free plan. The owner runbook contains the migration, rollout, monitoring, backup and rollback steps. [Owner runbook](PRIVATE_ALPHA_SETUP.md) · [Security checklist](SECURITY_5C5.md) · [Human playtesting priorities](BALANCING_5C.md#private-alpha-playtesting-priorities)
+
+## PR #11 dependency review
+
+All four advisories were on the `vite-plugin-pwa → workbox-build → glob → minimatch` build path. Workbox calls `globSync` against the generated output directory with checked-in patterns and ignores. Hosted HTTP requests, feedback, tester input and economic actions cannot reach this filesystem scan. The advisories concern the build environment.
+
+| Advisory | Exposure in this project |
+| --- | --- |
+| [Glob cancellation bypass](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4) | Workbox uses the synchronous scanner with no abort signal. The application does not depend on the affected cancellation behavior. |
+| [Glob absolute ignore handling](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g) | The scanner operates on the prebuilt output under the build job's directory. The configured precache patterns and ignores come from source and plugin defaults. |
+| [Minimatch pattern amplification](https://github.com/advisories/GHSA-g3hv-75wg-m249) | Players cannot supply patterns to Workbox. The build enumerates generated files with a fixed extension pattern. |
+| [Minimatch escaping mismatch](https://github.com/advisories/GHSA-c859-jr93-m5j4) | The build does not construct a pattern by escaping a player's literal input or rely on the scanner for an authorization decision. |
+
+The override targets only Workbox's `glob`, selects patched 14.0.6 and resolves to patched `minimatch` 11.0.13. It preserves the Vite and PWA plugin versions and Workbox's synchronous glob API. Remove the override once Workbox declares a patched version and a clean install and PWA regression check confirm it. Both full and production-only audits passed.
+
+The rebuilt production web manifest and service-worker code were byte-for-byte identical to the previous build. The patch changes the dependency lock and Workbox's build-time file scanner.
