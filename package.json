@@ -16,7 +16,8 @@
     "test:watch": "vitest",
     "online:start": "supabase start -x studio,imgproxy,realtime,storage-api,edge-runtime,logflare,vector,postgres-meta,supavisor",
     "test:online": "node --test scripts/test-online.mjs",
-    "build:server": "esbuild src/server/main.ts --bundle --platform=node --packages=external --format=esm --outfile=dist-server/main.mjs",
+    "test:vercel": "npm run build:server && node --test scripts/test-vercel-entry.mjs",
+    "build:server": "esbuild src/server/main.ts src/server/http.ts --bundle --platform=node --packages=external --format=esm --outdir=dist-server --out-extension:.js=.mjs",
     "online:economy": "node dist-server/main.mjs"
   },
   "dependencies": {
