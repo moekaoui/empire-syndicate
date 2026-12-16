@@ -4,7 +4,8 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
-    "api/v1/[endpoint].ts": {
+    "api/v1/[endpoint].mjs": {
+      "includeFiles": "dist-server/http.mjs",
       "maxDuration": 30
     }
   },
