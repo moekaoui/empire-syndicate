@@ -19,6 +19,11 @@
 7. **Advanced industries, executive decisions and late-game investments.**
 Acceptance: no inert core controls, no fake multiplayer, no negative inventory, no duplicate offline rewards, clear financial feedback. Record test results and remaining issues before each milestone.
 
+## Gameplay refinement
+
+1. **Full-screen empire and mobile interface.** Keep the estate map primary, with a compact inventory HUD, bottom navigation, and contextual plot sheets. Personal review precedes the next iteration.
+2. **Living World & Animations.** Stage construction with foundations, vehicles, cranes, scaffolding, dust, and completion effects over roughly 3–5 seconds without delaying economic settlement. Include optional completion sounds and haptics, as well as animated upgrades, demolition, and land clearing. Animate machinery, conveyors, turbines, industry-specific smoke, sparks and furnaces, trucks, workers, mining, logging, farming, and manufacturing based on actual site status. Add day/night lighting, subtle weather, floating production indicators, and optional industrial ambience. Respect the reduced-motion, animation, sound, and haptic settings.
+
 ## Future industry tiers and capital investment
 
 These are design candidates for later milestones.

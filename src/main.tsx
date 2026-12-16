@@ -2,6 +2,7 @@ import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './ui/App'
 import './ui/styles.css'
+import './ui/estate.css'
 
 const OnlineMode = lazy(() => import('./online/OnlineMode'))
 const online = new URLSearchParams(window.location.search).get('mode') === 'online'

@@ -9,6 +9,6 @@ NPC market always supplies goods, bounded shared price fluctuations independent 
 ## Living economy
 Shared world events temporarily affect resource bids, purchase prices, grid electricity costs and freight fees. Published notices support planning, and surprise stories appear when their conditions begin. NPC supply remains unlimited. The Syndicate Journal describes the calendar, and private CEO briefings summarize financial activity and operations from recorded estate data.
 ## Interface
-Original isometric 2.5D industrial map with pan/zoom and selectable plots; dark navy, emerald and gold management interface. Portrait-first with desktop support. Tabs: Empire, Market, Build, Finance, Ranks, Journal.
+Original isometric 2.5D industrial map with pan/zoom and selectable plots; dark navy, emerald and gold management interface. Portrait-first with desktop support. The map stays mounted when opening Finances, Market, Journal, Contracts, or More. Select a plot to construct or manage a site in a dismissible sheet. A compact inventory HUD shows available stock and opens exact inventory details.
 ## Expansion
 Later industries may include vehicles, electronics, logistics, robotics and aerospace. Prioritize the core loop before content expansion.

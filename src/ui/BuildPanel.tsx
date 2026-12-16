@@ -1,57 +1,52 @@
 import { useState } from 'react'
 import { businessIds, getBusiness } from '../domain/economy'
 import type { Economy } from '../domain/economy'
-import { expansionPlots, plots } from '../domain/empire'
-import type { Action } from '../simulation/actions'
-import { hub } from '../domain/management'
+import { expansionPlots } from '../domain/empire'
+import type { PlotId } from '../domain/empire'
+import { createSite, hub } from '../domain/management'
 import { tuning } from '../domain/tuning'
+import { inspectSite } from '../simulation/site'
 import { money, recipeText } from './economyText'
+import { ResourceIcon } from './ResourceHud'
+import type { Dispatch } from './SiteManagement'
 
-export function BuildPanel({ empire, dispatch, showEmpire }: {
-  empire: Economy
-  dispatch: (action: Action, success?: string) => Promise<boolean>
-  showEmpire: () => void
+export function ConstructionCatalogue({ empire, plot, now, dispatch }: {
+  empire: Economy; plot: PlotId; now: number; dispatch: Dispatch
 }) {
+  return <div className="construction-catalogue" aria-label="Industry catalogue">
+    {businessIds.map(id => {
+      const business = getBusiness(id)
+      const { plan, margin } = inspectSite(empire, { business: id, level: 1, paused: false, nextCycleAt: now }, createSite(), now)
+      const shortfall = Math.max(0, business.cost - empire.cashCents)
+      return <article className="construction-option" key={id}>
+        <ResourceIcon resource={business.output.resource} />
+        <div className="construction-option-copy">
+          <h3>{business.name}</h3>
+          <p>{recipeText(id)}{plan.power > 0 && ` · ${plan.power} electricity per cycle`}</p>
+          <p className={margin < 0 ? 'cost-note' : 'ready-status'}>
+            Projected margin {money(margin)} / cycle
+          </p>
+          {shortfall > 0 && <p className="cost-note">Short {money(shortfall)}</p>}
+        </div>
+        <button type="button" className="outline" disabled={shortfall > 0 || Boolean(empire.buildings[plot])}
+          aria-label={`Build ${business.name} · ${money(business.cost)}`}
+          onClick={() => void dispatch({ kind: 'construct', plot, business: id }, `${business.name} constructed.`)}>
+          {money(business.cost)}
+        </button>
+      </article>
+    })}
+  </div>
+}
+
+export function TerritoryInvestments({ empire, dispatch }: { empire: Economy; dispatch: Dispatch }) {
   const [confirmLandSale, setConfirmLandSale] = useState(false)
-  const selected = plots.find(plot => plot.id === empire.selectedPlotId)
   const lastLand = expansionPlots[empire.management.extraPlots - 1]
   const resale = Math.floor((empire.management.landInvestments.at(-1) ?? 0) / 2)
   const nextLand = expansionPlots[empire.management.extraPlots]
   const hubLevel = empire.management.hubLevel
   const nextHub = hubLevel + 1 < tuning.freight.hubs.length ? hub(hubLevel + 1) : undefined
-  const occupied = empire.buildings[empire.selectedPlotId] !== undefined
   return (
-    <section aria-label="Construction">
-      <div className="panel section-content build-site">
-        <div><h2>{selected?.name}</h2><p>{occupied ? 'Occupied plot' : 'Vacant plot available for construction'}</p></div>
-        <button className="outline" type="button" onClick={showEmpire}>Choose a plot</button>
-      </div>
-      <div className="catalog-heading"><h2>Industry catalogue</h2><span>8 industries</span></div>
-      <div className="business-grid">
-        {businessIds.map(id => {
-          const business = getBusiness(id)
-          const power = Math.ceil(business.powerHundredths / 100)
-          const affordable = empire.cashCents >= business.cost
-          return (
-            <article className="panel section-content business-card" key={id}>
-              <div className="business-card-head">
-                <span aria-hidden="true" className="industry-glyph" style={{ color: `#${business.color.toString(16).padStart(6, '0')}` }}>
-                  {{ logging: '▲', sawmill: '╱', ironMine: '◇', coalMine: '⬡', steelMill: '▥',
-                    farm: '✳', foodPlant: '▤', powerPlant: 'ϟ' }[id]}
-                </span><h2>{business.name}</h2>
-              </div>
-              <p>{recipeText(id)}</p>
-              <p>{money(business.operating.wages + business.operating.maintenance)} in wages and maintenance per cycle{power > 0 && ` + ${power} electricity`}</p>
-              <button type="button" className="primary" disabled={occupied || !affordable}
-                onClick={() => void dispatch({ kind: 'construct', plot: empire.selectedPlotId, business: id },
-                  `${business.name} constructed.`).then(ok => { if (ok) showEmpire() })}>
-                Build {business.name} · {money(business.cost)}
-              </button>
-              {!occupied && !affordable && <p className="cost-note">Short {money(business.cost - empire.cashCents)}</p>}
-            </article>
-          )
-        })}
-      </div>
+    <section aria-label="Territory and logistics">
       <section className="panel section-content build-site" aria-label="Territory expansion">
         <div><h2>Territory expansion</h2><p>{nextLand ? `${nextLand.name} adds one buildable plot and 100 warehouse units.` : 'All expansion plots are owned.'}</p></div>
         {nextLand && <button className="primary" type="button" disabled={empire.cashCents < nextLand.price}

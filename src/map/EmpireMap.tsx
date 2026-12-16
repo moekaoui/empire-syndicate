@@ -11,12 +11,13 @@ interface Props {
   buildings: Buildings
   extraPlots: number
   signals: SiteSignals
+  active: boolean
   animate: boolean
   celebration?: MapCelebration
   onSelect: (id: PlotId) => void
 }
 
-export function EmpireMap({ selected, buildings, extraPlots, signals, animate, celebration, onSelect }: Props) {
+export function EmpireMap({ selected, buildings, extraPlots, signals, active, animate, celebration, onSelect }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const scene = useRef<ReturnType<typeof createTerrain> | null>(null)
   const renderer = useRef<Application | null>(null)
@@ -30,8 +31,8 @@ export function EmpireMap({ selected, buildings, extraPlots, signals, animate, c
 
   useEffect(() => {
     latest.current = { selected, buildings, extraPlots, signals, onSelect }
-    if (scene.current?.update(selected, buildings, extraPlots, signals)) renderer.current?.render()
-  }, [selected, buildings, extraPlots, signals, onSelect])
+    if (active && scene.current?.update(selected, buildings, extraPlots, signals)) renderer.current?.render()
+  }, [selected, buildings, extraPlots, signals, onSelect, active])
 
   useEffect(() => {
     const element = host.current
@@ -89,24 +90,25 @@ export function EmpireMap({ selected, buildings, extraPlots, signals, animate, c
     const world = scene.current?.world
     if (!world) return
     const { width, height } = viewport.current
-    const scale = Math.max(.66, width / 880) * view.zoom
+    const scale = Math.max(.62, Math.min(width / 760, height / 475, 1.65)) * view.zoom
     world.scale.set(scale)
     world.position.set(width / 2 + view.x, height / 2 - 58 * scale + view.y)
     renderer.current?.render()
   }, [status, view])
 
   useEffect(() => {
-    if (status !== 'ready' || !celebration || !animate) return
+    if (!active || status !== 'ready' || !celebration || !animate) return
     scene.current?.showCelebration(celebration)
-  }, [status, celebration, animate])
+  }, [status, celebration, animate, active])
 
-  const active = Object.values(signals).some(signal => signal.mode === 'active')
+  const productionVisible = Object.values(signals).some(signal => signal.mode === 'active')
   useEffect(() => {
     const terrain = scene.current
     const app = renderer.current
     const element = host.current
     if (!terrain || !app || !element) return
-    if (status !== 'ready' || !animate || (!active && !celebration)) {
+    if (!active) return
+    if (status !== 'ready' || !animate || (!productionVisible && !celebration)) {
       terrain.animate(0, false)
       app.render()
       return
@@ -123,7 +125,7 @@ export function EmpireMap({ selected, buildings, extraPlots, signals, animate, c
       window.clearInterval(interval)
       stopWatch.disconnect()
     }
-  }, [active, animate, celebration, status])
+  }, [active, productionVisible, animate, celebration, status])
 
   function pan(x: number, y: number, zoom?: number) {
     if (scheduled.current) window.cancelAnimationFrame(scheduled.current)
@@ -141,7 +143,7 @@ export function EmpireMap({ selected, buildings, extraPlots, signals, animate, c
   }
 
   return (
-    <div className="map">
+    <div className="map" data-camera-x={view.x} data-camera-y={view.y} data-camera-zoom={view.zoom}>
       <div className="map-surface" ref={host}
         onPointerDown={event => {
           if (status !== 'ready' || event.button !== 0) return
@@ -210,9 +212,8 @@ export function EmpireMap({ selected, buildings, extraPlots, signals, animate, c
         }}
       />
       {status === 'loading' && <p className="map-message" role="status">Loading territory map…</p>}
-      {status === 'failed' && <p className="map-message" role="status">Map unavailable. You can still select a plot below.</p>}
+      {status === 'failed' && <p className="map-message" role="status">Map unavailable. Use Plots to select and manage your sites.</p>}
       {status === 'ready' && <>
-        <span className="map-region">NORTH INDUSTRIAL RESERVE</span>
         <div className="map-controls" aria-label="Map controls">
           <button type="button" aria-label="Zoom in" disabled={view.zoom >= 2} onClick={() => zoom(.25)}>+</button>
           <button type="button" aria-label="Zoom out" disabled={view.zoom <= .75} onClick={() => zoom(-.25)}>−</button>

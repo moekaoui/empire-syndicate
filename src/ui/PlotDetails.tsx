@@ -3,32 +3,24 @@ import {
   getBusiness, maxLevel, resourceIds, resources, salvageValue, totalOperatingCost, upgradeCost,
 } from '../domain/economy'
 import type { Economy } from '../domain/economy'
-import { plots } from '../domain/empire'
+import type { PlotId } from '../domain/empire'
 import type { Action } from '../simulation/actions'
 import { createSite } from '../domain/management'
 import { inspectSite } from '../simulation/site'
 import { money } from './economyText'
 import { SiteManagement } from './SiteManagement'
 
-export function PlotDetails({ empire, now, dispatch, showBuild, showMarket }: {
+export function PlotDetails({ empire, plot, now, countdownNow, dispatch, showMarket }: {
   empire: Economy
+  plot: PlotId
   now: number
+  countdownNow: number
   dispatch: (action: Action, success?: string) => Promise<boolean>
-  showBuild: () => void
   showMarket: () => void
 }) {
   const [confirming, setConfirming] = useState(false)
-  const plot = empire.selectedPlotId
-  const selected = plots.find(item => item.id === plot)
   const building = empire.buildings[plot]
-  if (!building) return (
-    <div className="plot-detail">
-      <span className="eyebrow">SELECTED PLOT</span>
-      <strong>{selected?.name}</strong>
-      <p>Vacant land</p>
-      <button className="primary" type="button" onClick={showBuild}>Build on this plot</button>
-    </div>
-  )
+  if (!building) return null
 
   const business = getBusiness(building.business)
   const site = empire.management.sites[plot] ?? createSite()
@@ -37,7 +29,7 @@ export function PlotDetails({ empire, now, dispatch, showBuild, showMarket }: {
   const upgrade = upgradeCost(building.business, building.level)
   const salvage = salvageValue(building)
 
-  let statusText = `Next cycle in ${Math.max(0, Math.ceil((building.nextCycleAt - now) / 1000))}s`
+  let statusText = `Next cycle in ${Math.max(0, Math.ceil((building.nextCycleAt - countdownNow) / 1000))}s`
   switch (status.kind) {
     case 'paused':
       statusText = 'Paused. Resume to restart the production timer.'
@@ -65,13 +57,11 @@ export function PlotDetails({ empire, now, dispatch, showBuild, showMarket }: {
 
   return (
     <div className="plot-detail">
-      <span className="eyebrow">SELECTED PLOT · {selected?.name}</span>
-      <strong>{business.name} · Level {building.level}</strong>
       <p>Per cycle · {plan.output} {resources[business.output.resource].name.toLowerCase()} produced
         {resourceIds.filter(id => plan.inputs[id] > 0).map(id => ` · ${plan.inputs[id]} ${resources[id].name.toLowerCase()} used`)}</p>
       <p>Power · {plan.localPower} internal / {plan.grid} grid units per cycle</p>
       <p className={`site-condition ${status.kind === 'ready' ? 'ready-status' : 'cost-note'}`}>{statusText}</p>
-      <p>{money(totalOperatingCost(costs))} per completed cycle</p>
+      <p>{money(totalOperatingCost(costs))} per completed cycle · {Math.floor(site.condition / 10)}% equipment condition</p>
       <dl className="cost-lines">
         <div><dt>Wages</dt><dd>{money(costs.wages)}</dd></div>
         <div><dt>Electricity</dt><dd>{money(costs.electricity)}</dd></div>
