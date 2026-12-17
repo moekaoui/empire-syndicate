@@ -8,3 +8,8 @@
 | App icons | Existing Empire Syndicate PWA assets in `public/icons`. | Existing project artwork. |
 
 [Barlow project](https://github.com/jpt/barlow) · [Google Fonts distribution](https://fonts.gstatic.com/s/barlowcondensed/v13/HTxwL3I-JCGChYJ8VI-L6OO_au7B46r2z3bWuQ.woff2)
+
+
+## Gameplay Refinement Iteration 1
+
+The resource and navigation PNGs under `public/hud/` are original Empire Syndicate artwork. The eight resource sprites use hand-drawn isometric silhouettes, layered shading, and the game's industrial palette. The seven navigation and plot icons are original raster line art. The project applies the same terms as its other original art. These assets contain no external artwork or icon fonts.

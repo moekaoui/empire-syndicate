@@ -1,0 +1,276 @@
+.estate-shell {
+  --estate-rail: min(100%, 70rem);
+  --estate-pad: 10px;
+  --dock-height: calc(60px + env(safe-area-inset-bottom, 0px));
+  position: fixed;
+  inset: 0;
+  height: 100%;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+  isolation: isolate;
+  background: #101c27;
+}
+
+.estate-header {
+  z-index: 1;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-inline: max(var(--estate-pad), env(safe-area-inset-left, 0px)) max(var(--estate-pad), env(safe-area-inset-right, 0px));
+  background: linear-gradient(180deg, #1b2b36, #111d29 76%);
+  border-bottom: 1px solid #51655f;
+  box-shadow: 0 2px 12px #07161a99;
+}
+
+.estate-header-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 42px;
+  gap: 8px;
+  width: var(--estate-rail);
+  margin-inline: auto;
+  border-bottom: 1px solid #2e414a;
+}
+
+.estate-title { flex: 1 1 auto; display: flex; align-items: center; gap: 7px; min-width: 0; }
+.estate-title img { display: block; border-radius: 7px; flex: none; }
+.estate-title span {
+  font-family: var(--display);
+  font-size: clamp(.97rem, 4.25vw, 1.55rem);
+  font-weight: 700;
+  letter-spacing: .025em;
+  line-height: 1.05;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hud-finances { display: flex; align-items: center; text-align: end; flex: none; gap: clamp(7px, 2vw, 18px); }
+.hud-finances dt { font-size: .6rem; color: #bdcbd0; white-space: nowrap; line-height: 1; }
+.hud-finances dd { font: 700 .79rem/1.25 system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; color: #eacd91; }
+.hud-finances > div:nth-child(2) dd { color: #a9dbbf; }
+.hud-finances .hud-warehouse dd { color: #d4e2df; }
+.hud-warehouse dd span { color: #849a9e; }
+.hud-cash-full { display: none; }
+
+.resource-hud {
+  margin: 0 auto;
+  width: var(--estate-rail);
+  padding: 2px 0 3px;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(44px, 1fr));
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+
+.resource-meter {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid transparent;
+  padding: 1px;
+  background: transparent;
+  border-radius: 6px;
+  color: #edefe6;
+  font: 700 .77rem/1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.resource-meter:hover, .resource-meter:focus-visible { background: #263e43; border-color: #536e64; }
+.resource-meter:focus-visible { outline-offset: -2px; }
+.resource-icon { display: block; object-fit: contain; flex: none; }
+.resource-meter .resource-icon { width: 29px; height: 29px; }
+.power-meter { background: #27413a60; color: #b6e7c9; border-color: #44665a; }
+
+.estate-shell .estate-main {
+  position: relative;
+  min-height: 0;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.estate-map-stage { position: absolute; inset: 0; }
+.estate-map-stage[aria-hidden='true'] { visibility: hidden; pointer-events: none; }
+.estate-map-stage .map { width: 100%; height: 100%; }
+.estate-map-stage .map-controls {
+  flex-direction: column;
+  right: max(var(--estate-pad), env(safe-area-inset-right, 0px));
+  bottom: 12px;
+}
+.map-plot-picker {
+  position: absolute;
+  bottom: 12px;
+  left: max(var(--estate-pad), env(safe-area-inset-left, 0px));
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 78px;
+  padding: 4px 10px;
+  border: 1px solid #617b76;
+  border-radius: 9px;
+  background: #172c36;
+  color: #e5eee6;
+  font-size: .78rem;
+  box-shadow: 0 2px 8px #08171c85;
+}
+.map-plot-picker:hover { background: #2d4a3b; }
+
+.estate-icon {
+  display: block;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+  mask: var(--estate-icon) center / contain no-repeat;
+}
+.icon-empire { --estate-icon: url('/hud/nav-empire.png'); }
+.icon-finances { --estate-icon: url('/hud/nav-finances.png'); }
+.icon-market { --estate-icon: url('/hud/nav-market.png'); }
+.icon-journal { --estate-icon: url('/hud/nav-journal.png'); }
+.icon-contracts { --estate-icon: url('/hud/nav-contracts.png'); }
+.icon-more { --estate-icon: url('/hud/nav-more.png'); }
+.icon-plots { --estate-icon: url('/hud/nav-plots.png'); }
+
+.estate-navigation {
+  z-index: 1;
+  padding: 4px max(4px, env(safe-area-inset-right, 0px)) max(4px, env(safe-area-inset-bottom, 0px)) max(4px, env(safe-area-inset-left, 0px));
+  background: #101c28;
+  border-top: 1px solid #58665b;
+  box-shadow: 0 -3px 14px #101b2373;
+}
+.estate-navigation-items {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 3px;
+  width: min(100%, 47rem);
+  margin: auto;
+}
+.estate-navigation button {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 3px;
+  min-height: 51px;
+  min-width: 0;
+  padding: 1px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #b7c9cd;
+  font-size: clamp(.59rem, 2.65vw, .76rem);
+  line-height: 1;
+  font-weight: 650;
+}
+.estate-navigation button:hover { background: #1c3037; }
+.estate-navigation button[aria-current] {
+  background: linear-gradient(180deg, #2e493e, #1b3231);
+  border-color: #466e5f;
+  box-shadow: inset 0 1px #8ab09754;
+  color: #e7f2df;
+}
+.estate-navigation button[aria-current] .estate-icon { color: #f1d99c; }
+
+.estate-screen {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: radial-gradient(ellipse at top, #1c303b, #101c28 65%);
+}
+.estate-screen-inner {
+  width: min(100%, 68rem);
+  padding: 18px max(12px, env(safe-area-inset-right, 0px)) 26px max(12px, env(safe-area-inset-left, 0px));
+  margin-inline: auto;
+}
+.estate-page-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+.estate-page-heading h1 { font-size: clamp(2rem, 8vw, 3.75rem); }
+.estate-page-heading h1:focus { outline: none; }
+.estate-more-menu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 13px; }
+.estate-more-menu .outline { text-align: start; color: inherit; text-decoration: none; display: grid; align-items: center; min-height: 44px; }
+
+.estate-notices {
+  position: absolute;
+  z-index: 1;
+  inset: 8px max(8px, env(safe-area-inset-right, 0px)) auto max(8px, env(safe-area-inset-left, 0px));
+  margin: auto;
+  max-width: 600px;
+  display: grid;
+  gap: 5px;
+  pointer-events: none;
+}
+.estate-notices .panel { margin: 0; pointer-events: auto; }
+.estate-notices .offline-notice { padding: 4px 8px; font-size: .77rem; }
+.estate-storage-warning { padding: 8px 12px; }
+.estate-shell .game-toast { bottom: calc(var(--dock-height) + 7px); }
+
+.game-dialog.estate-sheet {
+  width: min(100%, 41rem);
+  max-width: none;
+  max-height: min(76dvh, 46rem);
+  margin: auto auto 0;
+  padding: 0;
+  border-radius: 17px 17px 0 0;
+  border-bottom: 0;
+  overflow: hidden;
+  background: linear-gradient(150deg, #253b44, #14232e 54%);
+}
+.estate-sheet[open] { display: flex; flex-direction: column; animation: estate-sheet-in 150ms ease-out both; }
+.estate-sheet::backdrop { background: #08111a8a; }
+.estate-sheet .dialog-heading { flex: none; padding: 7px 12px; border-bottom: 1px solid #3b515b; }
+.estate-sheet .dialog-heading h2 { font-size: clamp(1.45rem, 6vw, 2rem); }
+.estate-sheet-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 10px max(12px, env(safe-area-inset-right, 0px)) max(14px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+}
+.estate-sheet .plot-detail { padding: 0; margin: 0; border: 0; gap: 5px; }
+.sheet-site-name { color: #b5cace; font-size: .82rem; margin-bottom: 4px; }
+.estate-plot-list { padding: 0; }
+.estate-plot-signal { margin-left: auto; font-size: .71rem; color: #eacd91; text-align: end; }
+.estate-plot-signal.active { color: #a9dbbf; }
+.construction-catalogue { display: grid; gap: 5px; }
+.construction-option {
+  display: grid;
+  grid-template-columns: 37px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border-bottom: 1px solid #3b515b;
+}
+.construction-option .resource-icon { width: 37px; height: 37px; }
+.construction-option h3 { margin: 0; font-size: .91rem; line-height: 1.15; }
+.construction-option p { margin-top: 3px; font-size: .73rem; line-height: 1.27; }
+.construction-option button { font-size: .79rem; font-weight: 700; color: #eacd91; padding: 4px 7px; white-space: nowrap; }
+.inventory-detail { display: grid; gap: 9px; }
+.inventory-detail > p { color: #c2d0d1; font-size: .84rem; }
+.inventory-detail button { justify-self: start; }
+.inventory-hero { display: flex; align-items: center; gap: 9px; }
+.inventory-hero .resource-icon { width: 53px; height: 53px; }
+.inventory-hero strong { font-size: 1.19rem; color: #d8e9de; }
+.inventory-hero p { font-size: .8rem; color: #bdcbd0; }
+
+@keyframes estate-sheet-in {
+  from { transform: translateY(10px); opacity: .55; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@media (min-width: 700px) {
+  .estate-shell { --estate-pad: 16px; }
+  .estate-header-line { min-height: 46px; }
+  .hud-finances dt { font-size: .74rem; }
+  .hud-finances dd { font-size: .93rem; }
+  .hud-cash-full { display: inline; }
+  .hud-cash-compact { display: none; }
+  .resource-hud { max-width: 46rem; }
+  .resource-meter { min-height: 48px; font-size: .9rem; }
+  .resource-meter .resource-icon { width: 32px; height: 32px; }
+  .estate-screen-inner { padding-inline: 18px; }
+}
